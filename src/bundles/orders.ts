@@ -6,7 +6,7 @@ import {
   mapSentOrderResult
 } from "../domain/result-mappers.js";
 import type { SevdeskOrder } from "../domain/models.js";
-import { requireValue } from "../domain/normalizers.js";
+import { normalizeNamed, requireCollection, requireValue } from "../domain/normalizers.js";
 import type {
   CreatedOrder,
   CreatedOrderResult,
@@ -18,10 +18,22 @@ import { OrderStatus } from "../enums/domain-enums.js";
 import type { SevdeskId, SevdeskIdInput, SevdeskReference } from "../types/references.js";
 import type { components } from "../types/openapi.js";
 import { SevdeskConfigurationError } from "../utils/errors.js";
+import { mapPaginatedResultData } from "../utils/result.js";
 import { validateSevdeskDateString } from "../utils/validation.js";
 import { buildDeliveryPayload, buildEntityReference, buildOrderPayload } from "./builders.js";
 import type { OrderEmbedInput } from "./embed.js";
 import { orderListQuery } from "./filters.js";
+import {
+  normalizeOrderPosition,
+  normalizeRelatedObject,
+  requirePositionOwner,
+  type OrderDiscountListOptions,
+  type OrderDiscountListResult,
+  type OrderPositionListOptions,
+  type OrderPositionListResult,
+  type OrderRelatedObjectListOptions,
+  type OrderRelatedObjectListResult
+} from "./positions.js";
 import type { DocumentLayoutInput, SetLayoutWorkflowResult } from "./layout.js";
 import {
   mapCreatedContractNoteResult,
@@ -37,7 +49,9 @@ import {
   forwardCompatibleBody,
   forwardCompatibleRequest,
   numericId,
+  pageQueryWithEmbed,
   requireEntityId,
+  requireMatchingResultId,
   wireReference
 } from "./internal.js";
 import type {
@@ -142,21 +156,84 @@ export class OrdersBundle {
     );
     return mapOrderListResult(result);
   }
+  public async listPositions(
+    orderId: SevdeskIdInput,
+    options: OrderPositionListOptions = {},
+    requestOptions?: CuratedRequestOptions
+  ): Promise<OrderPositionListResult> {
+    const id = numericId(orderId, "order");
+    const result = await this.client.raw.order.getOrderPositionsById(
+      asRequest<"getOrderPositionsById">(
+        { path: { orderId: id }, query: pageQueryWithEmbed(options, "order positions") },
+        requestOptions
+      )
+    );
+    return mapPaginatedResultData(
+      result,
+      requireCollection(result.data, "order position").map((row) => normalizeOrderPosition(row, id))
+    );
+  }
+  public async listDiscounts(
+    orderId: SevdeskIdInput,
+    options: OrderDiscountListOptions = {},
+    requestOptions?: CuratedRequestOptions
+  ): Promise<OrderDiscountListResult> {
+    const id = numericId(orderId, "order");
+    const result = await this.client.raw.order.getDiscounts(
+      asRequest<"getDiscounts">(
+        { path: { orderId: id }, query: pageQueryWithEmbed(options, "order discounts") },
+        requestOptions
+      )
+    );
+    return mapPaginatedResultData(
+      result,
+      requireCollection(result.data, "order discount").map((row) => {
+        const discount = normalizeNamed(row, "Discounts", "order discount");
+        if (discount.object !== undefined) requirePositionOwner(discount.object, "Order", id);
+        return discount;
+      })
+    );
+  }
+  public async listRelatedObjects(
+    orderId: SevdeskIdInput,
+    options: OrderRelatedObjectListOptions = {},
+    requestOptions?: CuratedRequestOptions
+  ): Promise<OrderRelatedObjectListResult> {
+    const { includeItself, sortByType } = options;
+    const result = await this.client.raw.order.getRelatedObjects(
+      asRequest<"getRelatedObjects">(
+        {
+          path: { orderId: numericId(orderId, "order") },
+          query: {
+            ...pageQueryWithEmbed(options, "related order objects"),
+            ...(includeItself === undefined ? {} : { includeItself }),
+            ...(sortByType === undefined ? {} : { sortByType })
+          }
+        },
+        requestOptions
+      )
+    );
+    return mapPaginatedResultData(
+      result,
+      requireCollection(result.data, "related order object").map(normalizeRelatedObject)
+    );
+  }
   public async get(
     orderId: SevdeskIdInput,
     embed: readonly OrderEmbedInput[] = [],
     requestOptions?: CuratedRequestOptions
   ): Promise<OrderResult> {
+    const id = numericId(orderId, "order");
     const result = await this.client.raw.order.getOrderById(
       asRequest<"getOrderById">(
         {
-          path: { orderId: numericId(orderId, "order") },
+          path: { orderId: id },
           ...(embed.length ? { extraQuery: { embed } } : {})
         },
         requestOptions
       )
     );
-    return mapOrderResult(result);
+    return requireMatchingResultId(mapOrderResult(result), id);
   }
   public async update(
     orderId: SevdeskIdInput,

@@ -1,5 +1,7 @@
+import type { CostCentreListResult } from "../bundles/cost-centres.js";
+import type { SevdeskIdInput } from "../types/references.js";
 import type { ContactListResult } from "../domain/results.js";
-import type { SevdeskContact } from "../domain/models.js";
+import type { SevdeskContact, SevdeskCostCentre } from "../domain/models.js";
 import type { components, operations } from "../types/openapi.js";
 import type { ResultFor } from "../types/operation.js";
 import type { SevdeskResult } from "../types/result.js";
@@ -17,6 +19,17 @@ export type CheckAccountLookupCriteria =
       readonly name: string;
       readonly iban?: never;
     };
+
+export type CostCentreLookupCriteria =
+  | { readonly id: SevdeskIdInput; readonly name?: never; readonly number?: never }
+  | { readonly id?: never; readonly name: string; readonly number?: never }
+  | { readonly id?: never; readonly name?: never; readonly number: string };
+
+export type CostCentreLookupResult = UniqueLookupResult<
+  SevdeskCostCentre,
+  CostCentreLookupCriteria,
+  CostCentreListResult
+>;
 
 export type PartLookupCriteria =
   | {

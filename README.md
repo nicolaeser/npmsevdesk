@@ -32,15 +32,37 @@ client.dispose();
 
 ## What to call
 
-- `client.contacts`, `invoices`, `orders`, `creditNotes`, `vouchers`, `payments`, `reminders`, `layout`, `parts`, `sequences`, `users`, `checkAccounts`, `transactions`, `exports`, `reports`, `tags`, and `textTemplates` for the modeled business flows. The same objects are also on `client.bundles`.
-- `client.lookup` when you have an exact customer number, IBAN, part number, or country code. Strict lookups fail on zero or multiple matches; `find*` only makes “not found” optional.
+- Use `client.contacts`, `invoices`, `orders`, `orderPositions`, `creditNotes`, `vouchers`, `documents`, `payments`, `reminders`, `layout`, `parts`, `sequences`, `users`, `checkAccounts`, `transactions`, `privateTransactionRules`, `costCentres`, `exports`, `reports`, `tags` and `textTemplates` for modeled business flows. The same objects are also on `client.bundles`.
+- Use `client.lookup` for an exact customer number, IBAN, part, country or cost centre. Strict lookups reject zero or multiple matches. `find*` returns `undefined` for zero matches and rejects ambiguous matches.
 - `client.taxes` for German sale plans and priced lines. Prefer `resolveSale()` / `quoteSale()`.
 - `client.raw.<resource>.<operationId>({ path, query, body })` for one generated OpenAPI call. Keep that envelope; do not flatten it.
 - `client.request()` only for an endpoint that is not generated.
 
-`exportDatevDepricated` stays on `client.raw` only. There is no curated credit-note report.
+Prefer `exports.datevCsv()` over the deprecated synchronous `exports.legacyDatevCsv()`. The raw `invoice.updateStatus` operation is deprecated because sevdesk has announced removal of `changeStatus`. Use the invoice action that matches your intent, such as `book`, `markAsSent` or `resetToDraft`.
 
 Curated `result.data` is the normalized view. `objects`, `json`, and `raw` stay wire-shaped. Status is `{ status, statusCode, statusKnown }`. Other coded fields live under `semantic.<field>`.
+
+## Cost centres
+
+Use `client.costCentres.list()` for a page and `client.costCentres.get(id)` for one cost centre. Exact matches scan all pages. Keep the tenant's number as a string, including leading zeros.
+
+```ts
+import { createSevdeskClient, refs } from "npmsevdesk";
+
+const client = createSevdeskClient({ apiToken: process.env.SEVDESK_API_TOKEN! });
+try {
+  const match = await client.lookup.costCentre({ number: "0010" });
+  const costCentre = refs.costCentre(Number(match.data.id));
+  const page = await client.invoices.list({ costCentre, limit: 25 });
+  console.log(page.pagination.returned);
+} finally {
+  client.dispose();
+}
+```
+
+The same `costCentre` reference works in list filters, create payloads and draft updates for invoices, credit notes and vouchers. To manage the records themselves, use `costCentres.create`, `update` or `delete(id, { confirm: true })`.
+
+The [sevdesk OpenAPI](https://api.sevdesk.de/openapi.yaml) describes cost centre references and filters. The collection and write routes follow the [CostCentre API documentation in a published PHP client](https://github.com/Pommespanzer/sevdesk-php-client/blob/master/docs/Api/CostCentreApi.md). Local tests verify request encoding and response handling with simulated responses. Verify route availability and field persistence in a disposable tenant before relying on production writes.
 
 ## Numbers vs type codes
 
@@ -50,7 +72,7 @@ For e-invoices, `einvoiceReference` sets which reference the number in `customer
 
 ## Writes
 
-Creating, sending, booking, deleting, and similar calls change sevdesk. Use a disposable tenant for experiments. Invoice finalization and contact create are multi-request workflows, not transactions.
+Creating, sending, booking, deleting, and similar calls change sevdesk. Draft changes check the requested ID and document status. `creditNotes.sendByPrinting(id, { confirm: true })` changes the send state and returns a PDF. Use `creditNotes.getPdf(id)` to download a copy without marking it as sent. Use a disposable tenant for experiments. Invoice finalization and contact create are multi-request workflows, not transactions.
 
 ## Examples
 
@@ -63,6 +85,11 @@ Copy-paste programs live in `examples/`. They compile against the public package
 - `12-tenant-identifiers.ts` — custom numbers vs `"RE"`, e-invoice reference, mail, and credit-note flag
 - `13-sequences-users-and-dates.ts` — next numbers, users, dates, invoice positions
 - `14-remaining-curated.ts` — check accounts, transactions, tags, text templates, exports, reports
+- `15-cost-centres.ts` — list, exact lookup, assignment and cost centre management
+- `16-contact-api.ts` — custom field searches and definitions, accounting details and contact lists
+- `17-positions.ts` — positions, order discounts, related objects and draft position changes
+- `18-documents-and-rules.ts` — document filters and private transaction rules
+- `19-document-actions.ts` — partial payments, credit note printing and draft deletion
 
 ## Requirements
 

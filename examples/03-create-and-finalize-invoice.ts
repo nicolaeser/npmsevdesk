@@ -14,11 +14,13 @@ if (!apiToken) {
   throw new Error("Set SEVDESK_API_TOKEN before running this example.");
 }
 
+// Use test IDs. This creates an invoice, books payment and locks the invoice.
 const client = createSevdeskClient({ apiToken });
 const now = new Date();
 const invoiceDate = formatSevdeskDate(now);
 
 try {
+  // Resolve the tax settings once so the invoice lines can inherit the rate.
   const { data: tax } = await client.taxes.resolve(
     taxes.revenue.domestic({ rate: TaxRate.STANDARD_19 })
   );
@@ -38,6 +40,8 @@ try {
         unity: refs.unity(1)
       }
     ],
+
+    // Mark the PDF as downloaded without sending an email.
     delivery: {
       channel: "mark-sent",
       sendType: SendType.DOWNLOADED_PDF
@@ -54,6 +58,8 @@ try {
   console.log(result.data.delivery);
   console.log(result.data.booking);
   console.log(result.data.enshrinement.performed);
+
+  // Each step makes a separate request. Check which ones succeeded.
   for (const step of result.steps) {
     console.log(step.operationId, step.status);
   }

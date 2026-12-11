@@ -22,6 +22,7 @@ import {
 } from "../utils/validation.js";
 import {
   compactQuery,
+  costCentreFields,
   dateFilter,
   numericEnumCode,
   stringEnumCode,
@@ -95,7 +96,7 @@ export function invoiceListQuery(options: InvoiceListOptions = {}): ExtraQuery {
     delinquent: options.delinquent,
     notdelinquent: options.notDelinquent,
     tags: references(options.tags),
-    costCentre: optionalReference(options.costCentre),
+    ...costCentreFields(options.costCentre),
     createBefore: dateFilter(options.createBefore),
     createAfter: dateFilter(options.createAfter),
     updateBefore: dateFilter(options.updateBefore),
@@ -186,7 +187,7 @@ export function creditNoteListQuery(options: CreditNoteListOptions = {}): ExtraQ
     notdelinquent: options.notDelinquent,
     customerIntenalNote: options.customerInternalNote,
     origin: optionalReference(options.origin),
-    costCentre: optionalReference(options.costCentre),
+    ...costCentreFields(options.costCentre),
     contact: optionalReference(options.contact),
     startDate: dateFilter(options.startDate),
     endDate: dateFilter(options.endDate),
@@ -255,7 +256,7 @@ export function voucherListQuery(options: VoucherListOptions = {}): ExtraQuery {
         ? undefined
         : numericEnumCode(VoucherStatus, options.status, "voucher status"),
     orderByDebit: options.orderByDebit,
-    costCentre: optionalReference(options.costCentre),
+    ...costCentreFields(options.costCentre),
     voucherType:
       options.voucherType === undefined
         ? undefined

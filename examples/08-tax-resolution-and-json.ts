@@ -9,7 +9,10 @@ if (!apiToken) {
 const client = createSevdeskClient({ apiToken });
 
 try {
+  // Use the country ID from this tenant for the French OSS example.
   const france = await client.lookup.country({ code: "FR" });
+
+  // Supply the rate verified for the invoice date.
   const resolution = await client.taxes.resolveDigitalService({
     sellerTaxScheme: SellerTaxScheme.STANDARD,
     customer: {
@@ -23,6 +26,8 @@ try {
     },
     evidence: { source: "checkout-tax-snapshot" }
   });
+
+  // Build the request locally to inspect the tax fields before sending it.
   const payload = buildInvoicePayload({
     invoice: {
       invoiceDate: "31.07.2026",

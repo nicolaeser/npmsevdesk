@@ -15,6 +15,7 @@ if (!apiToken) {
 const client = createSevdeskClient({ apiToken });
 const invoiceId = 42;
 
+// Use the original plan and IDs. Resuming can book and lock the invoice.
 const plan = {
   delivery: { channel: "mark-sent", sendType: SendType.DOWNLOADED_PDF },
   booking: {
@@ -26,6 +27,7 @@ const plan = {
   enshrine: true
 } as const satisfies InvoiceFinalizingPlan;
 
+// Record the booking as uncertain if its response was lost.
 const checkpoint = createInvoiceFinalizationCheckpoint({
   invoiceId,
   plan,
@@ -34,10 +36,12 @@ const checkpoint = createInvoiceFinalizationCheckpoint({
 });
 
 try {
+  // Read the current invoice state before deciding what remains to do.
   const observed = await client.invoices.reconcileFinalization({
     ...checkpoint
   });
   if (!observed.data.complete) {
+    // Resume from the latest checkpoint to avoid repeating a payment.
     const resumed = await client.invoices.resumeFinalization({
       ...observed.data.checkpoint,
       probe: {

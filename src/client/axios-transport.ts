@@ -44,7 +44,7 @@ import { mergeQuery, serializeQuery, type QueryObject } from "../utils/query.js"
 import { redact, redactHeaders } from "../utils/redact.js";
 import { createResult } from "../utils/result.js";
 import { validateTimeoutMs } from "../utils/validation.js";
-import { operationCatalog } from "./operation-catalog.js";
+import { operationCatalog } from "./operations.js";
 
 const DEFAULT_BASE_URL = "https://my.sevdesk.de/api/v1";
 const DEFAULT_TIMEOUT_MS = 30_000;

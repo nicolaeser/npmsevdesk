@@ -1,3 +1,5 @@
+import { expectTypeOf } from "vitest";
+import { expectRejectedCall } from "./type-assertions.js";
 import {
   createSevdeskClient,
   rawEnumCode,
@@ -32,16 +34,12 @@ async function verifyCuratedAndRawContracts(): Promise<void> {
   const wireStatus: "50" | "100" | "200" | "500" | "750" | "1000" | undefined =
     curated.objects[0]?.status;
   void wireStatus;
-  // @ts-expect-error wire statuses are not semantic status names
-  const semanticStatusFromWireObjects: "OPEN" = curated.objects[0]?.status;
-  void semanticStatusFromWireObjects;
+  expectTypeOf<"OPEN">().not.toExtend<typeof wireStatus>();
   await client.invoices.list({
     status: rawEnumCode("InvoiceStatus", 4711)
   });
-  // @ts-expect-error raw methods preserve OpenAPI wire inputs
-  await client.raw.invoice.getInvoices({ query: { status: "open" } });
-  // @ts-expect-error a raw code from another semantic domain cannot cross into invoice filters
-  await client.invoices.list({ status: rawEnumCode("OrderStatus", 4711) });
+  expectRejectedCall(client.raw.invoice.getInvoices, { query: { status: "open" } });
+  expectRejectedCall(client.invoices.list, { status: rawEnumCode("OrderStatus", 4711) });
   const custom = await client.request<
     { readonly objects: { readonly accepted: true } },
     { readonly value: string }
@@ -122,8 +120,7 @@ async function verifyCuratedAndRawContracts(): Promise<void> {
   const positionPageTotal: number | undefined = listedPositions.pagination.total;
   void positionTaxRate;
   void positionPageTotal;
-  // @ts-expect-error invoice-position embeds are the reviewed relation names only
-  await client.invoices.listPositions(42, { embed: ["contact"] });
+  expectRejectedCall(client.invoices.listPositions, 42, { embed: ["contact"] });
   await client.invoices.updatePosition(9, { price: 25 });
   await client.raw.invoicePos.updateInvoicePos({
     path: { invoicePosId: 9 },
@@ -140,11 +137,9 @@ async function verifyCuratedAndRawContracts(): Promise<void> {
   });
   const transactionId: string | undefined = transactions.data[0]?.id;
   void transactionId;
-  // @ts-expect-error transaction embeds are the reviewed relation names only
-  await client.transactions.list({ embed: ["contact"] });
+  expectRejectedCall(client.transactions.list, { embed: ["contact"] });
   await client.tags.delete(33, { confirm: true });
-  // @ts-expect-error curated deletes require an explicit confirm flag
-  await client.tags.delete(33);
+  expectRejectedCall(client.tags.delete, 33);
   const exported = await client.exports.invoices({
     filter: { invoiceTypes: ["normal"] }
   });
@@ -153,10 +148,8 @@ async function verifyCuratedAndRawContracts(): Promise<void> {
   const reported = await client.reports.invoices({ view: "csv" });
   const reportName: string | undefined = reported.data.filename;
   void reportName;
-  // @ts-expect-error reportCreditNote is not a generated operation
-  await client.reports.creditNotes();
-  // @ts-expect-error deprecated DATEV remains raw-only
-  await client.exports.datevDeprecated();
+  expectTypeOf(client.reports).not.toHaveProperty("creditNotes");
+  expectTypeOf(client.exports).not.toHaveProperty("datevDeprecated");
   await client.invoices.update(42, {
     propertyIsEInvoice: true,
     customerInternalNote: "PO-4711",
@@ -174,7 +167,6 @@ async function verifyCuratedAndRawContracts(): Promise<void> {
   void textTemplateId;
 }
 
-// @ts-expect-error client configuration accepts auth and transport settings only
-createSevdeskClient({ apiToken: "token", statusMappings: {} });
+expectTypeOf(createSevdeskClient).parameter(0).not.toHaveProperty("statusMappings");
 
 void verifyCuratedAndRawContracts;

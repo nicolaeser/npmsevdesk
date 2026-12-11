@@ -1,11 +1,20 @@
 import type { SevdeskClient } from "../client/sevdesk-client.js";
-import { requireSingle, requireValue } from "../domain/normalizers.js";
+import type { SemanticCode } from "../domain/models.js";
+import {
+  normalizeNamed,
+  requireCollection,
+  requireSingle,
+  requireValue,
+  semanticCode
+} from "../domain/normalizers.js";
+import type { DomainResult, PaginatedDomainResult } from "../domain/results.js";
 import {
   CommunicationWayKeyName,
   CommunicationWayType,
   resolveEnumValueStrict,
   type CommunicationWayKeyNameInput,
-  type CommunicationWayTypeInput
+  type CommunicationWayTypeInput,
+  type CommunicationWayTypeValue
 } from "../enums/domain-enums.js";
 import type { ResponseJsonFor, TransportBodyFor } from "../types/operation.js";
 import type { SevdeskIdInput, SevdeskReference } from "../types/references.js";
@@ -15,26 +24,36 @@ import {
   SevdeskError,
   SevdeskResponseValidationError
 } from "../utils/errors.js";
-import { mapResultData } from "../utils/result.js";
-import { validateFinitePayload } from "../utils/validation.js";
+import { mapPaginatedResultData, mapResultData } from "../utils/result.js";
+import { validateFinitePayload, validateInteger } from "../utils/validation.js";
+import { ContactFieldSettingsModule } from "./contact-settings.js";
+import type { CreatedAccountingContact } from "./contacts.js";
+import type { EmbedInput } from "./embed.js";
 import {
   asRequest,
   forwardCompatibleBody,
   forwardCompatibleRequest,
   numericId,
+  pageQueryWithEmbed,
   stringEnumCode,
-  wireReference
+  wireReference,
+  wireStringReference
 } from "./internal.js";
 import type {
   ContactAddressCreateInput,
+  CompleteContactInput,
   CommunicationWayCreateInput,
   CuratedRequestOptions,
   OperationData,
+  PageOptions,
+  RequireAtLeastOne,
   WorkflowActionReceipt,
   WorkflowResult
 } from "./types.js";
 import { workflowActionReceipt, workflowWriteOptions } from "./workflow.js";
 import type { components, operations } from "../types/openapi.js";
+
+export * from "./contact-settings.js";
 
 type CuratedOperationResult<TOperationId extends keyof operations, TData> = SevdeskResult<
   ResponseJsonFor<operations[TOperationId]>,
@@ -69,6 +88,42 @@ const COMMUNICATION_WAY_UPDATE_KEYS = ["type", "value", "key", "main"] as const;
 export type ContactAddress = NonNullable<OperationData<"createContactAddress">>;
 export type ContactCommunicationWay = NonNullable<OperationData<"createCommunicationWay">>;
 export type ContactCustomField = NonNullable<OperationData<"createContactField">>;
+
+type ContactChild<T, TName extends string> = Readonly<
+  Omit<T, "id" | "objectName"> & { id: string; objectName: TName }
+>;
+export type SevdeskContactAddress = ContactChild<ContactAddress, "ContactAddress">;
+export type SevdeskContactCustomField = ContactChild<ContactCustomField, "ContactCustomField">;
+export type SevdeskCommunicationWay = ContactChild<
+  Omit<ContactCommunicationWay, "type">,
+  "CommunicationWay"
+> & {
+  readonly type?: string;
+  readonly semantic: { readonly type?: SemanticCode<typeof CommunicationWayType> };
+};
+export type ContactAddressListOptions = PageOptions<
+  EmbedInput<"contact" | "category" | "country" | "sevClient">
+>;
+export type ContactCustomFieldListOptions = PageOptions<
+  EmbedInput<"contact" | "contactCustomFieldSetting" | "sevClient">
+>;
+export interface ContactCommunicationWayListOptions extends PageOptions<
+  EmbedInput<"contact" | "key" | "sevClient">
+> {
+  readonly contact?: SevdeskReference<"Contact">;
+  readonly main?: boolean;
+  readonly type?: CommunicationWayTypeInput;
+}
+
+type PlaceholderQuery = operations["getPlaceholder"]["parameters"]["query"];
+type PlaceholderTarget = NonNullable<PlaceholderQuery["subObjectName"]>;
+export type ContactPlaceholderOptions =
+  | { readonly objectName: "Email"; readonly subObjectName: PlaceholderTarget }
+  | { readonly objectName: PlaceholderTarget; readonly subObjectName?: PlaceholderTarget };
+export type ContactPlaceholderListResult = PaginatedDomainResult<
+  "getPlaceholder",
+  Readonly<NonNullable<OperationData<"getPlaceholder">>>
+>;
 
 export type ContactAddressCreateResult = CuratedOperationResult<
   "createContactAddress",
@@ -108,13 +163,15 @@ export interface ContactChildRemovalConfirmation {
   readonly confirm: true;
 }
 
+type ContactChildType = "address" | "communicationWay" | "customField" | "accounting";
+
 export class SevdeskContactChildOwnershipError extends SevdeskError {
-  public readonly childType: "address" | "communicationWay" | "customField";
+  public readonly childType: ContactChildType;
   public readonly childId: number;
   public readonly expectedContactId: number;
   public readonly actualContactId: number;
   public constructor(input: {
-    readonly childType: "address" | "communicationWay" | "customField";
+    readonly childType: ContactChildType;
     readonly childId: number;
     readonly expectedContactId: number;
     readonly actualContactId: number;
@@ -219,6 +276,23 @@ export type ContactCustomFieldRemoveResult = WorkflowResult<
 
 export class ContactAddressesModule {
   public constructor(private readonly client: SevdeskClient) {}
+  public async list(
+    options: ContactAddressListOptions = {},
+    requestOptions?: CuratedRequestOptions
+  ): Promise<PaginatedDomainResult<"getContactAddresses", readonly SevdeskContactAddress[]>> {
+    const result = await this.client.raw.contactAddress.getContactAddresses(
+      asRequest<"getContactAddresses">(
+        { query: pageQueryWithEmbed(options, "contact addresses") },
+        requestOptions
+      )
+    );
+    return mapPaginatedResultData(
+      result,
+      requireCollection(result.data, "contact addresses").map((address) =>
+        normalizeNamed(address, "ContactAddress", "contact address")
+      )
+    );
+  }
   public async create<const TInput extends ContactAddressCreateInput>(
     contactId: SevdeskIdInput,
     input: NoExtraInput<TInput, ContactAddressCreateInput>,
@@ -332,6 +406,48 @@ export class ContactAddressesModule {
 export class ContactCommunicationWaysModule {
   private keys?: Map<string, SevdeskReference<"CommunicationWayKey">>;
   public constructor(private readonly client: SevdeskClient) {}
+  public async list(
+    options: ContactCommunicationWayListOptions = {},
+    requestOptions?: CuratedRequestOptions
+  ): Promise<PaginatedDomainResult<"getCommunicationWays", readonly SevdeskCommunicationWay[]>> {
+    if (options.main !== undefined && typeof options.main !== "boolean") {
+      throw new SevdeskConfigurationError("Communication-way main must be a boolean.");
+    }
+    const result = await this.client.raw.communicationWay.getCommunicationWays(
+      asRequest<"getCommunicationWays">(
+        {
+          query: {
+            ...pageQueryWithEmbed(options, "communication ways"),
+            ...(options.contact === undefined
+              ? {}
+              : { contact: wireStringReference(options.contact, "Contact") }),
+            ...(options.main === undefined ? {} : { main: options.main ? "1" : "0" }),
+            ...(options.type === undefined
+              ? {}
+              : {
+                  type: stringEnumCode(
+                    CommunicationWayType,
+                    options.type,
+                    "communication-way type"
+                  ) as CommunicationWayTypeValue
+                })
+          }
+        },
+        requestOptions
+      )
+    );
+    const items = requireCollection(result.data, "communication ways").map((item) => {
+      const way = normalizeNamed(item, "CommunicationWay", "communication way");
+      if (way.type !== undefined && typeof way.type !== "string") {
+        throw new SevdeskResponseValidationError("Invalid communication-way type.", {
+          value: item
+        });
+      }
+      const type = semanticCode(way.type, CommunicationWayType, "communication way.type");
+      return { ...way, semantic: type === undefined ? {} : { type } };
+    });
+    return mapPaginatedResultData(result, items);
+  }
   public async create<const TInput extends CommunicationWayCreateInput>(
     contactId: SevdeskIdInput,
     input: NoExtraInput<TInput, CommunicationWayCreateInput>,
@@ -519,7 +635,55 @@ export class ContactCommunicationWaysModule {
 }
 
 export class ContactCustomFieldsModule {
-  public constructor(private readonly client: SevdeskClient) {}
+  public readonly settings: ContactFieldSettingsModule;
+  public constructor(private readonly client: SevdeskClient) {
+    this.settings = new ContactFieldSettingsModule(client);
+  }
+  public async list(
+    options: ContactCustomFieldListOptions = {},
+    requestOptions?: CuratedRequestOptions
+  ): Promise<PaginatedDomainResult<"getContactFields", readonly SevdeskContactCustomField[]>> {
+    const result = await this.client.raw.contactField.getContactFields(
+      asRequest<"getContactFields">(
+        { query: pageQueryWithEmbed(options, "contact custom fields") },
+        requestOptions
+      )
+    );
+    return mapPaginatedResultData(
+      result,
+      requireCollection(result.data, "contact custom fields").map((field) =>
+        normalizeNamed(field, "ContactCustomField", "contact custom field")
+      )
+    );
+  }
+  public async listPlaceholders(
+    options: ContactPlaceholderOptions,
+    requestOptions?: CuratedRequestOptions
+  ): Promise<ContactPlaceholderListResult> {
+    const { objectName, subObjectName } = options;
+    if (objectName === "Email" && subObjectName === undefined) {
+      throw new SevdeskConfigurationError("Email placeholders require a subObjectName.");
+    }
+    const result = await this.client.raw.contactField.getPlaceholder(
+      asRequest<"getPlaceholder">(
+        { query: { objectName, ...(subObjectName === undefined ? {} : { subObjectName }) } },
+        requestOptions
+      )
+    );
+    const groups = requireCollection(result.data, "placeholder groups");
+    for (const group of groups) {
+      if (
+        !group ||
+        typeof group !== "object" ||
+        Array.isArray(group) ||
+        (group.key !== undefined && typeof group.key !== "string") ||
+        (group.value !== undefined && !Array.isArray(group.value))
+      ) {
+        throw new SevdeskResponseValidationError("Invalid placeholder group.", { value: group });
+      }
+    }
+    return mapPaginatedResultData(result, groups);
+  }
   public async create(
     contactId: SevdeskIdInput,
     input: ContactCustomFieldCreateInput,
@@ -635,6 +799,190 @@ export class ContactCustomFieldsModule {
   }
 }
 
+export interface ContactAccountingListOptions extends PageOptions<
+  EmbedInput<"contact" | "sevClient">
+> {
+  readonly contact?: SevdeskReference<"Contact">;
+}
+
+export type ContactAccountingInput = NonNullable<CompleteContactInput["accounting"]>;
+export type ContactAccountingUpdateInput = RequireAtLeastOne<ContactAccountingInput>;
+export type ContactAccountingUpdateResult = WorkflowResult<
+  "contacts.accounting.update",
+  { readonly before: CreatedAccountingContact; readonly accounting: CreatedAccountingContact },
+  "getAccountingContactById" | "updateAccountingContact"
+>;
+export type ContactAccountingRemoveResult = WorkflowResult<
+  "contacts.accounting.remove",
+  {
+    readonly removed: CreatedAccountingContact;
+    readonly receipt: WorkflowActionReceipt<"deleteAccountingContact">;
+  },
+  "getAccountingContactById" | "deleteAccountingContact"
+>;
+
+export class ContactAccountingModule {
+  public constructor(private readonly client: SevdeskClient) {}
+
+  public async list(
+    options: ContactAccountingListOptions = {},
+    requestOptions?: CuratedRequestOptions
+  ): Promise<PaginatedDomainResult<"getAccountingContact", readonly CreatedAccountingContact[]>> {
+    const contact =
+      options.contact === undefined ? undefined : wireStringReference(options.contact, "Contact");
+    const result = await this.client.raw.accountingContact.getAccountingContact(
+      asRequest<"getAccountingContact">(
+        {
+          query: {
+            ...pageQueryWithEmbed(options, "accounting contacts"),
+            ...(contact === undefined
+              ? {}
+              : { "contact[id]": contact.id, "contact[objectName]": contact.objectName })
+          }
+        },
+        requestOptions
+      )
+    );
+    return mapPaginatedResultData(
+      result,
+      requireCollection(result.data, "accounting contacts").map((account) =>
+        normalizeNamed(account, "AccountingContact", "accounting contact")
+      )
+    );
+  }
+
+  public async get(
+    accountingContactId: SevdeskIdInput,
+    requestOptions?: CuratedRequestOptions
+  ): Promise<DomainResult<"getAccountingContactById", CreatedAccountingContact>> {
+    const id = numericId(accountingContactId, "accounting contact");
+    const result = await this.client.raw.accountingContact.getAccountingContactById(
+      asRequest<"getAccountingContactById">({ path: { accountingContactId: id } }, requestOptions)
+    );
+    const value = requireSingle(result.data, "accounting contact");
+    assertChildIdentity("accounting", id, "AccountingContact", value);
+    return mapResultData(result, normalizeNamed(value, "AccountingContact", "accounting contact"));
+  }
+
+  public async create(
+    contactId: SevdeskIdInput,
+    input: ContactAccountingInput,
+    requestOptions?: CuratedRequestOptions
+  ): Promise<DomainResult<"createAccountingContact", CreatedAccountingContact>> {
+    const contact = contactReference(contactId);
+    const result = await this.client.raw.accountingContact.createAccountingContact(
+      asRequest<"createAccountingContact">(
+        { body: { ...accountingFields(input), contact } },
+        workflowWriteOptions(requestOptions)
+      )
+    );
+    const account = normalizeNamed(
+      requireValue(result.data, "accounting contact"),
+      "AccountingContact",
+      "accounting contact"
+    );
+    if (account.contact !== undefined) {
+      assertOwnership("accounting", Number(account.id), contact.id, account.contact);
+    }
+    return mapResultData(result, account);
+  }
+
+  public async update(
+    contactId: SevdeskIdInput,
+    accountingContactId: SevdeskIdInput,
+    input: ContactAccountingUpdateInput,
+    requestOptions?: CuratedRequestOptions
+  ): Promise<ContactAccountingUpdateResult> {
+    const id = numericId(accountingContactId, "accounting contact");
+    const owner = numericId(contactId, "contact");
+    const body = accountingFields(input);
+    requireNonEmptyUpdate(body, "accounting contact update");
+    const context = this.client.createWorkflowContext<
+      "contacts.accounting.update",
+      "getAccountingContactById" | "updateAccountingContact"
+    >("contacts.accounting.update");
+    const { data: before } = await context.step(
+      "verify accounting-contact ownership",
+      "getAccountingContactById",
+      () => this.get(id, requestOptions)
+    );
+    assertOwnership("accounting", id, owner, before.contact);
+    try {
+      const result = await context.step(
+        "update accounting contact",
+        "updateAccountingContact",
+        () =>
+          this.client.raw.accountingContact.updateAccountingContact(
+            asRequest<"updateAccountingContact">(
+              { path: { accountingContactId: id }, body },
+              workflowWriteOptions(requestOptions)
+            )
+          )
+      );
+      const value = requireValue(result.data, "updated accounting contact");
+      assertChildIdentity("accounting", id, "AccountingContact", value);
+      if (value.contact !== undefined) assertOwnership("accounting", id, owner, value.contact);
+      return context.result({
+        before,
+        accounting: normalizeNamed(value, "AccountingContact", "accounting contact")
+      });
+    } catch (error) {
+      throw context.error(error, { partial: { before } });
+    }
+  }
+
+  public async remove(
+    contactId: SevdeskIdInput,
+    accountingContactId: SevdeskIdInput,
+    confirmation: ContactChildRemovalConfirmation,
+    requestOptions?: CuratedRequestOptions
+  ): Promise<ContactAccountingRemoveResult> {
+    requireRemovalConfirmation(confirmation);
+    const id = numericId(accountingContactId, "accounting contact");
+    const owner = numericId(contactId, "contact");
+    const context = this.client.createWorkflowContext<
+      "contacts.accounting.remove",
+      "getAccountingContactById" | "deleteAccountingContact"
+    >("contacts.accounting.remove");
+    const { data: removed } = await context.step(
+      "verify accounting-contact ownership",
+      "getAccountingContactById",
+      () => this.get(id, requestOptions)
+    );
+    assertOwnership("accounting", id, owner, removed.contact);
+    try {
+      const result = await context.step(
+        "remove accounting contact",
+        "deleteAccountingContact",
+        () =>
+          this.client.raw.accountingContact.deleteAccountingContact(
+            asRequest<"deleteAccountingContact">(
+              { path: { accountingContactId: id } },
+              workflowWriteOptions(requestOptions)
+            )
+          )
+      );
+      return context.result({
+        removed,
+        receipt: workflowActionReceipt("deleteAccountingContact", result)
+      });
+    } catch (error) {
+      throw context.error(error, { partial: { removed } });
+    }
+  }
+}
+
+function accountingFields(input: ContactAccountingInput): ContactAccountingInput {
+  assertOnlyKeys(input, ["debitorNumber", "creditorNumber"], "accounting contact");
+  const { debitorNumber, creditorNumber } = input;
+  if (debitorNumber != null) validateInteger(debitorNumber, "debitor number");
+  if (creditorNumber != null) validateInteger(creditorNumber, "creditor number");
+  return {
+    ...(debitorNumber === undefined ? {} : { debitorNumber }),
+    ...(creditorNumber === undefined ? {} : { creditorNumber })
+  };
+}
+
 async function inspectAddress(
   inspect: () => Promise<
     CuratedOperationResult<"getContactAddressById", OperationData<"getContactAddressById">>
@@ -678,7 +1026,7 @@ async function inspectCustomField(
 }
 
 function assertOwnership(
-  childType: "address" | "communicationWay" | "customField",
+  childType: ContactChildType,
   childId: number,
   expectedContactId: number,
   contact: unknown
@@ -717,9 +1065,10 @@ function assertOwnership(
 }
 
 function assertChildIdentity(
-  childType: "address" | "communicationWay" | "customField",
+  childType: ContactChildType,
   expectedId: number,
-  expectedObjectName: "ContactAddress" | "CommunicationWay" | "ContactCustomField",
+  expectedObjectName:
+    "ContactAddress" | "CommunicationWay" | "ContactCustomField" | "AccountingContact",
   value: unknown
 ): void {
   if (

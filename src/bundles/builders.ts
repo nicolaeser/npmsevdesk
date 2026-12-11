@@ -37,6 +37,7 @@ import {
   validateUnixTimestamp
 } from "../utils/validation.js";
 import {
+  costCentreFields,
   enumCode,
   forwardCompatibleBody,
   numericEnumCode,
@@ -318,6 +319,7 @@ export function buildInvoicePayload<const TInput extends InvoiceFactoryInput>(
     tax,
     status,
     invoiceType,
+    costCentre,
     contact,
     contactPerson,
     addressCountry,
@@ -385,6 +387,7 @@ export function buildInvoicePayload<const TInput extends InvoiceFactoryInput>(
   return forwardCompatibleBody<InvoiceFactoryPayload>({
     invoice: {
       ...invoice,
+      ...costCentreFields(costCentre),
       ...(resolvedSmallSettlement === undefined
         ? {}
         : { smallSettlement: resolvedSmallSettlement }),
@@ -604,7 +607,7 @@ export function buildVoucherPayload<const TInput extends VoucherFactoryInput>(
       ...(document === undefined
         ? {}
         : { document: document === null ? null : wireReference(document) }),
-      ...(costCentre === undefined ? {} : { costCentre: wireReference(costCentre) }),
+      ...costCentreFields(costCentre),
       ...(recurringInterval === undefined
         ? {}
         : {
@@ -727,6 +730,7 @@ export function buildCreditNotePayload<const TInput extends CreditNoteFactoryInp
     status,
     contact,
     contactPerson,
+    costCentre,
     bookingCategory,
     refSrcInvoice,
     refSrcVoucher,
@@ -786,6 +790,7 @@ export function buildCreditNotePayload<const TInput extends CreditNoteFactoryInp
   return forwardCompatibleBody<CreditNoteFactoryPayload>({
     creditNote: {
       ...creditNote,
+      ...costCentreFields(costCentre),
       ...(resolvedSmallSettlement === undefined
         ? {}
         : { smallSettlement: resolvedSmallSettlement }),

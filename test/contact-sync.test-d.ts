@@ -1,7 +1,10 @@
+import { expectTypeOf } from "vitest";
+import { expectRejectedCall } from "./type-assertions.js";
 import {
   createSevdeskClient,
   refs,
   type ContactAddressUpdateResult,
+  type ContactMergeInput,
   type ContactUpsertResult
 } from "../src/index.js";
 
@@ -98,35 +101,14 @@ client.contacts.customFields.create(5, {
 client.contacts.customFields.update(5, 31, { value: "external-43" });
 client.contacts.customFields.remove(5, 31, { confirm: true });
 
-// @ts-expect-error destructive calls require an explicit confirmation object
-client.contacts.addresses.remove(5, 11);
+expectRejectedCall(client.contacts.addresses.remove, 5, 11);
 
-client.contacts.upsert(
-  {
-    match: { customerNumber: "K-10042" },
-    create: {
-      contact: { kind: "organisation", name: "Acme", category: "customer" }
-    }
-  },
-  // @ts-expect-error replace semantics are intentionally unsupported
-  { mode: "replace" }
-);
+expectRejectedCall(client.contacts.upsert, noMergeInput, { mode: "replace" });
 
-client.contacts.upsert({
-  match: { customerNumber: "K-10042" },
-  create: {
-    contact: { kind: "organisation", name: "Acme", category: "customer" }
-  },
-  // @ts-expect-error upsert identity cannot be changed by the merge patch
-  merge: { customerNumber: "K-20000" }
-});
+expectTypeOf<ContactMergeInput>().not.toHaveProperty("customerNumber");
 
-client.contacts.upsert({
-  match: { customerNumber: "K-10042" },
-  create: {
-    contact: { kind: "organisation", name: "Acme", category: "customer" }
-  },
-  // @ts-expect-error an organisation merge cannot clear its kind-defining name
+expectRejectedCall(client.contacts.upsert, {
+  ...noMergeInput,
   merge: { kind: "organisation", name: null }
 });
 
@@ -134,25 +116,29 @@ const broadAddressUpdate = {
   city: "Berlin",
   contact: refs.contact(99)
 };
-// @ts-expect-error broad variables cannot smuggle a contact owner into an update body
-client.contacts.addresses.update(5, 11, broadAddressUpdate);
+expectRejectedCall(
+  client.contacts.addresses.update<typeof broadAddressUpdate>,
+  5,
+  11,
+  broadAddressUpdate
+);
 
 const broadCommunicationUpdate = {
   value: "billing@example.test",
   contact: refs.contact(99)
 };
-// @ts-expect-error broad variables cannot smuggle a contact owner into an update body
-client.contacts.communicationWays.update(5, 21, broadCommunicationUpdate);
+expectRejectedCall(
+  client.contacts.communicationWays.update<typeof broadCommunicationUpdate>,
+  5,
+  21,
+  broadCommunicationUpdate
+);
 
 const broadMerge = {
   description: "unsafe",
   customerNumber: "K-CHANGED"
 };
-client.contacts.upsert({
-  match: { customerNumber: "K-10042" },
-  create: {
-    contact: { kind: "organisation", name: "Acme", category: "customer" }
-  },
-  // @ts-expect-error broad merge variables cannot smuggle wire-level identity fields
+expectRejectedCall(client.contacts.upsert<typeof noMergeInput.create, typeof broadMerge>, {
+  ...noMergeInput,
   merge: broadMerge
 });

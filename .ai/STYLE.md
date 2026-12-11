@@ -17,8 +17,9 @@ The current sources of truth are `package.json`, `README.md`, and the TypeScript
   appropriate language, and tables only when they improve comparison or mapping.
 - TypeScript examples must use the package's canonical public imports and method names and must stay
   compile-checkable through the examples configuration.
-- Examples should focus on one behavior while preserving necessary safety context, especially for
-  credentials, remote writes, taxation, and sensitive output.
+- Each example should use short English `//` comments immediately before the steps they explain.
+  Focus on the purpose of the call, the expected result or a side effect. Avoid narrating every
+  line. Flag writes and irreversible actions before they run.
 - Documentation must remain readable without color, animation, layout assumptions, or image-only
   explanation. Link and heading wording should communicate purpose out of context.
 

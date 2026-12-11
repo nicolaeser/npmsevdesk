@@ -1,11 +1,130 @@
 import axios from "axios";
 import { describe, expect, it } from "vitest";
-import { createSevdeskClient } from "../src/client/sevdesk-client.js";
-import { SevdeskConfigurationError } from "../src/utils/errors.js";
+import { createSevdeskClient, type SevdeskClient } from "../src/client/sevdesk-client.js";
+import { SevdeskConfigurationError, SevdeskResponseValidationError } from "../src/utils/errors.js";
 import { SevdeskWorkflowError } from "../src/bundles/workflow.js";
 import { adapter, jsonResponse, responseError } from "./helpers.js";
 
 describe("root mutation workflow evidence", () => {
+  const documentUpdates = [
+    {
+      objectName: "Invoice",
+      update: (client: SevdeskClient) => client.invoices.update(1, { header: "After" })
+    },
+    {
+      objectName: "Order",
+      update: (client: SevdeskClient) => client.orders.update(1, { header: "After" })
+    },
+    {
+      objectName: "CreditNote",
+      update: (client: SevdeskClient) => client.creditNotes.update(1, { header: "After" })
+    },
+    {
+      objectName: "Voucher",
+      update: (client: SevdeskClient) => client.vouchers.update(1, { description: "After" })
+    }
+  ];
+  it.each(documentUpdates)(
+    "stops $objectName mutations when the draft belongs to another ID",
+    async ({ objectName, update }) => {
+      const calls: string[] = [];
+      const client = createSevdeskClient({
+        apiToken: "test-token",
+        axiosInstance: axios.create({
+          adapter: adapter((config) => {
+            calls.push(`${config.method}:${config.url}`);
+            return jsonResponse(config, {
+              objects: [{ id: "2", objectName, status: objectName === "Voucher" ? "50" : "100" }]
+            });
+          })
+        })
+      });
+      await expect(update(client)).rejects.toMatchObject({
+        cause: expect.any(SevdeskResponseValidationError),
+        completedSteps: [],
+        partial: {}
+      });
+      expect(calls).toEqual([`get:/${objectName}/1`]);
+      if (objectName === "Invoice" || objectName === "Order") {
+        const bundle = objectName === "Invoice" ? client.invoices : client.orders;
+        await expect(bundle.delete(1, { confirm: true })).rejects.toBeInstanceOf(
+          SevdeskResponseValidationError
+        );
+        expect(calls).toEqual([`get:/${objectName}/1`, `get:/${objectName}/1`]);
+      }
+    }
+  );
+  it.each(documentUpdates)(
+    "retains the $objectName write receipt when the final read returns a different ID",
+    async ({ objectName, update }) => {
+      const calls: string[] = [];
+      const client = createSevdeskClient({
+        apiToken: "test-token",
+        axiosInstance: axios.create({
+          adapter: adapter((config) => {
+            calls.push(`${config.method}:${config.url}`);
+            const id = calls.length === 1 ? "001" : "2";
+            if (config.method === "put") return jsonResponse(config, {});
+            return jsonResponse(config, {
+              objects: [{ id, objectName, status: objectName === "Voucher" ? "50" : "100" }]
+            });
+          })
+        })
+      });
+      await expect(update(client)).rejects.toMatchObject({
+        cause: expect.any(SevdeskResponseValidationError),
+        partial: { before: { id: "1" }, receipt: { performed: true } },
+        retrySafe: false
+      });
+      expect(calls).toEqual([`get:/${objectName}/1`, `put:/${objectName}/1`, `get:/${objectName}/1`]);
+    }
+  );
+  it("checks invoice position and parent identities before and after the write", async () => {
+    const calls: string[] = [];
+    let positionId: string | undefined;
+    let invoiceId = "2";
+    const client = createSevdeskClient({
+      apiToken: "test-token",
+      axiosInstance: axios.create({
+        adapter: adapter((config) => {
+          calls.push(`${config.method}:${config.url}`);
+          if (config.url === "/InvoicePos") {
+            return jsonResponse(config, {
+              objects: [{
+                id: positionId,
+                objectName: "InvoicePos",
+                invoice: { id: calls.length > 3 ? "2" : "1", objectName: "Invoice" }
+              }]
+            });
+          }
+          return jsonResponse(config, {
+            objects: [{ id: invoiceId, objectName: "Invoice", status: "100" }]
+          });
+        })
+      })
+    });
+    const update = () => client.invoices.updatePosition(9, { price: 25 });
+    await expect(update()).rejects.toMatchObject({
+      failedOperationId: "getInvoicePos",
+      cause: expect.any(SevdeskResponseValidationError)
+    });
+    expect(calls).toEqual(["get:/InvoicePos"]);
+    calls.length = 0;
+    positionId = "9";
+    await expect(update()).rejects.toMatchObject({
+      failedOperationId: "getInvoiceById",
+      cause: expect.any(SevdeskResponseValidationError)
+    });
+    expect(calls).toEqual(["get:/InvoicePos", "get:/Invoice/1"]);
+    calls.length = 0;
+    invoiceId = "1";
+    await expect(update()).rejects.toMatchObject({
+      failedOperationId: "getInvoicePos",
+      cause: expect.any(SevdeskResponseValidationError),
+      partial: { before: { id: "1" }, receipt: { operationId: "updateInvoicePos" } }
+    });
+    expect(calls).toEqual(["get:/InvoicePos", "get:/Invoice/1", "put:/InvoicePos/9", "get:/InvoicePos"]);
+  });
   it("rejects a contact-kind mismatch before sending the update", async () => {
     let putCalls = 0;
     const client = createSevdeskClient({

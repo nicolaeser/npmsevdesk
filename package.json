@@ -1,6 +1,6 @@
 {
   "name": "npmsevdesk",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Unofficial TypeScript Axios client for the sevdesk API.",
   "keywords": [
     "sevdesk",
@@ -121,17 +121,17 @@
     "prepublishOnly": "npm run verify:release && npm run check"
   },
   "dependencies": {
-    "axios": "^1.19.0"
+    "axios": "^1.22.0"
   },
   "devDependencies": {
-    "@types/node": "^26.6.5",
+    "@types/node": "^26.6.12",
     "publint": "^0.3.25",
     "tsup": "^8.5.1",
     "typescript": "^7.0.2",
-    "vitest": "^5.0.5"
+    "vitest": "^5.1.2"
   },
   "overrides": {
-    "esbuild": "^0.28.1",
-    "undici": "^6.28.0"
+    "esbuild": "^0.28.2",
+    "undici": "^6.29.2"
   }
 }

@@ -17,6 +17,7 @@ import { normalizeSevdeskId } from "../types/references.js";
 import type { CreatedCreditNote, CreatedInvoice, CreatedOrder, CreatedVoucher } from "./results.js";
 import type {
   SevdeskContact,
+  SevdeskCostCentre,
   SevdeskCreditNote,
   SevdeskInvoice,
   SevdeskInvoicePosition,
@@ -89,11 +90,35 @@ export function normalizeContact(
   };
 }
 
+export interface CostCentreWire {
+  readonly id: string | number;
+  readonly objectName?: string;
+  readonly number?: string | number | null;
+  readonly name?: string | null;
+  readonly color?: string | null;
+}
+
+export function normalizeCostCentre(value: CostCentreWire): SevdeskCostCentre {
+  const { number, ...centre } = normalizeNamed(value, "CostCentre", "cost centre");
+  if (
+    (number != null && typeof number !== "string" && !Number.isSafeInteger(number)) ||
+    (centre.name != null && typeof centre.name !== "string") ||
+    (centre.color != null && typeof centre.color !== "string")
+  ) {
+    throw new SevdeskResponseValidationError("sevdesk returned invalid cost centre fields.", { value });
+  }
+  return {
+    ...centre,
+    ...(number === undefined ? {} : { number: number === null ? null : String(number) })
+  };
+}
+
 export function normalizeInvoice(
   value: Omit<
     components["schemas"]["Model_InvoiceResponse"],
-    "status" | "invoiceDate" | "timeToPay" | "reminderDeadline"
+    "status" | "invoiceDate" | "timeToPay" | "reminderDeadline" | "costCentre"
   > & {
+    readonly costCentre?: CostCentreWire | null;
     readonly status?: unknown;
     readonly invoiceDate?: string | number | null;
     readonly timeToPay?: string | number | null;
@@ -104,7 +129,7 @@ export function normalizeInvoice(
   }
 ): SevdeskInvoice {
   const record = requireRecord(value, "invoice");
-  const { id, objectName: _objectName, status, ...invoice } = record;
+  const { id, objectName: _objectName, status, costCentre, ...invoice } = record;
   requireObjectName(_objectName, "Invoice", "invoice");
   const invoiceType = semanticCode(invoice.invoiceType, InvoiceType, "invoice.invoiceType");
   const sendType = sendSemanticCode(invoice.sendType, "invoice.sendType");
@@ -121,6 +146,7 @@ export function normalizeInvoice(
   );
   return {
     ...invoice,
+    ...(costCentre == null ? {} : { costCentre: normalizeCostCentre(costCentre) }),
     id: requiredId(id, "invoice"),
     objectName: "Invoice",
     ...normalizeInvoiceStatus(status),
@@ -165,12 +191,13 @@ export function normalizeOrder(
 }
 
 export function normalizeVoucher(
-  value: Omit<components["schemas"]["Model_VoucherResponse"], "status"> & {
+  value: Omit<components["schemas"]["Model_VoucherResponse"], "status" | "costCentre"> & {
+    readonly costCentre?: CostCentreWire | null;
     readonly status?: unknown;
   }
 ): SevdeskVoucher {
   const record = requireRecord(value, "voucher");
-  const { id, objectName: _objectName, status, ...voucher } = record;
+  const { id, objectName: _objectName, status, costCentre, ...voucher } = record;
   requireObjectName(_objectName, "Voucher", "voucher");
   const voucherType = semanticCode(voucher.voucherType, VoucherType, "voucher.voucherType");
   const direction = semanticCode(voucher.creditDebit, VoucherDirection, "voucher.creditDebit");
@@ -182,6 +209,7 @@ export function normalizeVoucher(
   );
   return {
     ...voucher,
+    ...(costCentre == null ? {} : { costCentre: normalizeCostCentre(costCentre) }),
     id: requiredId(id, "voucher"),
     objectName: "Voucher",
     ...normalizeVoucherStatus(status),
@@ -216,13 +244,14 @@ export function normalizePart(
 
 export function normalizeCreditNote(
   value: Omit<components["schemas"]["Model_creditNoteResponse"], "status"> & {
+    readonly costCentre?: CostCentreWire | null;
     readonly status?: unknown;
     readonly propertyIsEInvoice?: boolean | null;
     readonly propertyEInvoiceMail?: string | null;
   }
 ): SevdeskCreditNote {
   const record = requireRecord(value, "credit note");
-  const { id, objectName: _objectName, status, ...creditNote } = record;
+  const { id, objectName: _objectName, status, costCentre, ...creditNote } = record;
   requireObjectName(_objectName, "CreditNote", "credit note");
   const sendType = sendSemanticCode(creditNote.sendType, "creditNote.sendType");
   const taxType = semanticCode(creditNote.taxType, LegacyTaxType, "creditNote.taxType");
@@ -233,6 +262,7 @@ export function normalizeCreditNote(
   );
   return {
     ...creditNote,
+    ...(costCentre == null ? {} : { costCentre: normalizeCostCentre(costCentre) }),
     id: requiredId(id, "credit note"),
     objectName: "CreditNote",
     ...normalizeCreditNoteStatus(status),
@@ -376,7 +406,7 @@ export function normalizeTextTemplate(
   };
 }
 
-function normalizeNamed<
+export function normalizeNamed<
   TValue extends { readonly id?: unknown; readonly objectName?: string },
   TName extends string
 >(
@@ -468,7 +498,7 @@ function normalizeBoolean(value: unknown, field: string): boolean {
   });
 }
 
-function semanticCode<TMap extends EnumMap>(
+export function semanticCode<TMap extends EnumMap>(
   value: unknown,
   values: TMap,
   field: string

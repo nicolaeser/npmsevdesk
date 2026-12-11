@@ -2,7 +2,9 @@ import {
   CheckAccountTransactionStatus,
   InvoiceType,
   createSevdeskClient,
-  refs
+  refs,
+  type SevdeskClient,
+  type SevdeskTimestamp
 } from "npmsevdesk";
 
 const apiToken = process.env.SEVDESK_API_TOKEN;
@@ -13,6 +15,7 @@ if (!apiToken) {
 const client = createSevdeskClient({ apiToken });
 
 try {
+  // Load a small page from each collection to find records in this tenant.
   const [accounts, transactions, tags, templates] = await Promise.all([
     client.checkAccounts.list({ limit: 5, countAll: true }),
     client.transactions.list({
@@ -34,6 +37,7 @@ try {
     console.log(balance.data);
   }
 
+  // Use the same invoice type for the export and the CSV report.
   const invoices = await client.exports.invoices({
     limit: 50,
     filter: { invoiceTypes: [InvoiceType.NORMAL] }
@@ -46,6 +50,7 @@ try {
   });
   console.log(report.data.filename);
 
+  // Use test IDs here. This changes two drafts and adds a temporary tag.
   if (process.env.SEVDESK_ALLOW_DOCUMENT_WRITES === "true") {
     const creditNoteId = 8;
     const voucherId = 5;
@@ -62,4 +67,13 @@ try {
   }
 } finally {
   client.dispose();
+}
+
+// Use exports.datevCsv for new integrations that can run asynchronously.
+export function legacyDatevDownload(
+  sdk: SevdeskClient,
+  startDate: SevdeskTimestamp,
+  endDate: SevdeskTimestamp
+) {
+  return sdk.exports.legacyDatevCsv({ startDate, endDate, scope: "EXTCD", download: true });
 }

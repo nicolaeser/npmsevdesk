@@ -18,6 +18,7 @@ if (!apiToken) {
 const client = createSevdeskClient({ apiToken });
 
 try {
+  // Use the exact numbers assigned by your tenant, including any prefixes.
   const invoiceNumber = "INV-2024-0001";
   const customerNumber = "CUST-42";
   const contact = await client.lookup.findContact({ customerNumber });
@@ -28,6 +29,8 @@ try {
   }
   const listed = await client.invoices.list({ invoiceNumber, limit: 1 });
   console.log(listed.data[0]?.invoiceNumber, listed.data[0]?.semantic.invoiceType);
+
+  // A custom invoice number still uses the standard invoice type RE.
   const payload = buildInvoicePayload({
     invoice: {
       invoiceDate: "01.01.2026",
@@ -53,6 +56,8 @@ try {
     ]
   });
   console.log(payload.invoice.invoiceType, payload.invoice.invoiceNumber);
+
+  // Pair the purchase order number with its e-invoice reference type.
   const eInvoicePayload = buildInvoicePayload({
     invoice: {
       invoiceDate: "01.01.2026",
@@ -111,6 +116,8 @@ try {
     creditNotePayload.creditNote.propertyEInvoiceMail
   );
   console.log(listed.data[0]?.semantic.einvoiceReference);
+
+  // The builders above run locally. This step updates an existing draft.
   if (process.env.SEVDESK_ALLOW_DOCUMENT_WRITES === "true") {
     await client.invoices.update(42, {
       propertyIsEInvoice: true,
@@ -119,6 +126,8 @@ try {
       propertyEInvoiceMail: "billing@example.com"
     });
   }
+
+  // Use the document type to look up the next formatted invoice number.
   const sequence = await client.sequences.next({
     objectType: "Invoice",
     type: InvoiceType.NORMAL

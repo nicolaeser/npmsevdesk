@@ -79,6 +79,36 @@ describe("payload builders", () => {
       } as never)
     ).toThrow(/custom tax type requires a taxSet/i);
   });
+  it("encodes explicit cost centre references consistently across document factories", () => {
+    const costCentre = { id: "007", objectName: "CostCentre" } as const;
+    const wire = { id: 7, objectName: "CostCentre" };
+    const sales = {
+      costCentre,
+      contact: refs.contact(1),
+      contactPerson: refs.sevUser(2),
+      currency: "EUR",
+      tax: manualSalesTax()
+    };
+    const positions = [{ name: "Service", quantity: 1, price: 10, taxRate: 19, unity: refs.unity(1) }] as const;
+    const invoice = buildInvoicePayload({
+      invoice: { ...sales, invoiceDate: "2026-07-30" },
+      positions
+    });
+    const creditNote = buildCreditNotePayload({
+      creditNote: { ...sales, creditNoteDate: "2026-07-30" },
+      positions
+    });
+    const voucher = buildVoucherPayload({
+      voucher: {
+        voucherDate: "2026-07-30", creditDebit: "expense", supplierName: "Supplier",
+        costCentre, tax: manualExpenseTax()
+      },
+      positions: [{ taxRate: 19, net: true, sumNet: 100, accountDatev: refs.accountDatev(1) }]
+    });
+    expect(invoice.invoice.costCentre).toEqual(wire);
+    expect(creditNote.creditNote.costCentre).toEqual(wire);
+    expect(voucher.voucher.costCentre).toEqual(wire);
+  });
   it("maps semantic invoice values and emits inspectable factory JSON", () => {
     const payload = buildInvoicePayload({
       invoice: {

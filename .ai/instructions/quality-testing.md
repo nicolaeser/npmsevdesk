@@ -26,6 +26,12 @@ are modified. [SDK development](sdk-development.md) must be used for API-layer r
   `npm run typecheck` does.
 - Public usage example ownership must follow [SDK development](sdk-development.md); all affected
   examples must pass `npm run typecheck:examples`.
+- Keep implementation notes in `.ai/` and follow the [example style](../STYLE.md) in
+  `examples/`. Hand-written SDK and test code must omit explanatory comments, deprecation
+  annotations and TypeScript error suppression directives.
+- In type tests, use `expectRejectedCall` from `test/type-assertions.d.ts` for invalid
+  argument lists. Use Vitest's `expectTypeOf` for exact signatures, forbidden properties
+  and incompatible types. Specialize generic methods when a constraint depends on the input.
 - OpenAPI-derived source in `src/types/openapi.ts`, `src/resources`, 
   `src/client/operation-catalog.ts`, and `src/enums/catalog.ts` is checked-in
   package source. Changes there must be reviewed as public API changes.

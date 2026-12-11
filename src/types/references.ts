@@ -59,6 +59,7 @@ export function normalizeSevdeskId(id: EntityId, label = "entity"): SevdeskId {
   if (typeof id === "number") {
     value = id;
   } else {
+    if (typeof id !== "string") throw invalidId(id, label);
     const normalized = id.trim();
     if (!/^\d+$/.test(normalized)) {
       throw invalidId(id, label);

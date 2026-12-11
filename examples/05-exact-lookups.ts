@@ -13,6 +13,7 @@ if (!apiToken) {
 const client = createSevdeskClient({ apiToken });
 
 try {
+  // Each lookup requires exactly one match. Replace these sample values.
   const contact = await client.lookup.contact({ customerNumber: "K-10042" });
   const account = await client.lookup.checkAccount({ iban: "DE02100500000054540402" });
   const part = await client.lookup.part({ partNumber: "SKU-123" });
@@ -24,6 +25,8 @@ try {
     countryId: country.data.id,
     inspectedAccountPages: account.pages.length
   });
+
+  // findPart returns undefined for no match and still rejects duplicates.
   const optionalPart = await client.lookup.findPart({ partNumber: "OPTIONAL-SKU" });
   if (optionalPart === undefined) {
     console.log("The optional part does not exist.");

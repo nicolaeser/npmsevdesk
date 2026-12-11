@@ -1,3 +1,5 @@
+import { expectTypeOf } from "vitest";
+import { expectRejectedCall } from "./type-assertions.js";
 import type {
   RemindersBundle,
   CreateAndFinalizeInvoiceWorkflowResult,
@@ -80,12 +82,12 @@ async function verifyInputCorrelatedWorkflowResults(): Promise<void> {
   >[] = emailInvoice.raw;
   const invoiceResult: CreateAndFinalizeInvoiceWorkflowResult<typeof emailInvoiceInput> =
     emailInvoice;
-  // @ts-expect-error this input has no booking step or required booking data
-  const missingInvoiceBooking: NonNullable<OperationData<"bookInvoice">> =
-    emailInvoice.data.booking;
-  // @ts-expect-error createFromOrder is unrelated to the Factory workflow
-  const unrelatedInvoiceOperation: "createInvoiceFromOrder" | undefined =
-    emailInvoice.steps[0]?.operationId;
+  expectTypeOf(emailInvoice.data.booking).toEqualTypeOf<
+    NonNullable<OperationData<"bookInvoice">> | undefined
+  >();
+  expectTypeOf<"createInvoiceFromOrder">().not.toExtend<
+    (typeof emailInvoice.steps)[number]["operationId"]
+  >();
   const enshrinedInvoice = await client.invoices.createFromOrder({
     orderId: 9,
     booking: {
@@ -101,9 +103,9 @@ async function verifyInputCorrelatedWorkflowResults(): Promise<void> {
   const convertedInvoiceOperation:
     "createInvoiceFromOrder" | "bookInvoice" | "invoiceEnshrine" | undefined =
     enshrinedInvoice.steps[0]?.operationId;
-  // @ts-expect-error Factory/saveInvoice is not used by createFromOrder
-  const unrelatedFactoryOperation: "createInvoiceByFactory" | undefined =
-    enshrinedInvoice.steps[0]?.operationId;
+  expectTypeOf<"createInvoiceByFactory">().not.toExtend<
+    (typeof enshrinedInvoice.steps)[number]["operationId"]
+  >();
   const creditNoteInput = {
     ...creditNoteFactory,
     delivery: { channel: "mark-sent" },
@@ -184,8 +186,7 @@ async function verifyInputCorrelatedWorkflowResults(): Promise<void> {
     | "sendInvoiceViaEMail"
     | undefined = reminder.steps[0]?.operationId;
   const reminderResult: ReminderCreateWorkflowResult<typeof reminderInput> = reminder;
-  // @ts-expect-error mark-sent is excluded for an email-delivery input
-  const unrelatedReminderOperation: "invoiceSendBy" | undefined = reminder.steps[0]?.operationId;
+  expectTypeOf<"invoiceSendBy">().not.toExtend<(typeof reminder.steps)[number]["operationId"]>();
   const eligibility = await reminders.checkEligibility(42);
   const eligibilityName: "reminders.checkEligibility" = eligibility.workflow;
   const dynamicReminder = await reminders.create(dynamicReminderInput);
@@ -209,35 +210,29 @@ async function verifyInputCorrelatedWorkflowResults(): Promise<void> {
   await client.invoices.createFromOrder({ orderId: 9 });
   await client.creditNotes.createFromInvoice({ invoiceId: 9 });
   await client.creditNotes.createFromVoucher({ voucherId: 9 });
-  // @ts-expect-error enshrinement cannot be the only action on a new converted draft
-  await client.invoices.createFromOrder({ orderId: 9, enshrine: true });
-  // @ts-expect-error enshrinement cannot be the only action on a new converted draft
-  await client.creditNotes.createFromInvoice({ invoiceId: 9, enshrine: true });
-  // @ts-expect-error enshrinement cannot be the only action on a new converted draft
-  await client.creditNotes.createFromVoucher({ voucherId: 9, enshrine: true });
-  await client.orders.createAndDeliver({
+  expectRejectedCall(client.invoices.createFromOrder, { orderId: 9, enshrine: true });
+  expectRejectedCall(client.creditNotes.createFromInvoice, { invoiceId: 9, enshrine: true });
+  expectRejectedCall(client.creditNotes.createFromVoucher, { voucherId: 9, enshrine: true });
+  expectRejectedCall(client.orders.createAndDeliver, {
     ...orderFactory,
     delivery: { channel: "mark-sent" },
-    // @ts-expect-error order delivery workflows do not book an order
     booking: {
       amount: 1,
       date: new Date(),
       checkAccount: { id: 1, objectName: "CheckAccount" }
     }
   });
-  await client.vouchers.createAndBook({
+  expectRejectedCall(client.vouchers.createAndBook, {
     ...voucherFactory,
     booking: {
       amount: 1,
       date: "2026-07-31",
       checkAccount: { id: 1, objectName: "CheckAccount" }
     },
-    // @ts-expect-error voucher booking workflows do not deliver a sales document
     delivery: { channel: "mark-sent" }
   });
-  await reminders.create({
+  expectRejectedCall(reminders.create, {
     invoiceId: 42,
-    // @ts-expect-error reminder workflows do not enshrine the generated reminder
     enshrine: true
   });
   if (unionPayment.workflow === "payments.book.invoice") {
@@ -251,11 +246,8 @@ async function verifyInputCorrelatedWorkflowResults(): Promise<void> {
   void invoiceJson;
   void invoiceRaw;
   void invoiceResult;
-  void missingInvoiceBooking;
-  void unrelatedInvoiceOperation;
   void invoiceEnshrinePerformed;
   void convertedInvoiceOperation;
-  void unrelatedFactoryOperation;
   void sentCreditNote;
   void creditNoteBooking;
   void creditNoteReceipt;
@@ -274,7 +266,6 @@ async function verifyInputCorrelatedWorkflowResults(): Promise<void> {
   void reminderEligibilityInvoiceId;
   void reminderOperation;
   void reminderResult;
-  void unrelatedReminderOperation;
   void eligibilityName;
   void dynamicReminderOperation;
   void dynamicReminderDelivery;

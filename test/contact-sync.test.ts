@@ -10,6 +10,28 @@ import { SevdeskConfigurationError, SevdeskResponseValidationError } from "../sr
 import { adapter, jsonResponse, requestJson } from "./helpers.js";
 
 describe("contact upsert", () => {
+  it("rejects a different contact returned when reloading an upsert match", async () => {
+    const contact = { objectName: "Contact", customerNumber: "C-7", status: "100" };
+    const client = createSevdeskClient({
+      apiToken: "test-token",
+      axiosInstance: axios.create({
+        adapter: adapter((config) =>
+          jsonResponse(config, {
+            objects: [{ ...contact, id: config.url === "/Contact" ? "7" : "8" }],
+            total: 1
+          })
+        )
+      })
+    });
+    await expect(client.contacts.upsert({
+      match: { customerNumber: "C-7" },
+      create: { contact: { kind: "organisation", name: "Example", category: "customer" } }
+    })).rejects.toMatchObject({
+      failedOperationId: "getContactById",
+      partial: { contactId: 7 },
+      cause: expect.any(SevdeskResponseValidationError)
+    });
+  });
   it("strictly matches by customer number and sends only explicit merge fields", async () => {
     const calls: InternalAxiosRequestConfig[] = [];
     const client = createSevdeskClient({
@@ -179,6 +201,25 @@ describe("contact upsert", () => {
       })
     ).rejects.toBeInstanceOf(SevdeskLookupAmbiguityError);
     expect(writes).toBe(0);
+  });
+  it("rejects the automatic number sentinel in the match before any lookup or creation", async () => {
+    let calls = 0;
+    const client = createSevdeskClient({
+      apiToken: "test-token",
+      axiosInstance: axios.create({
+        adapter: adapter((config) => {
+          calls += 1;
+          return jsonResponse(config, { objects: [], total: 0 });
+        })
+      })
+    });
+    await expect(
+      client.contacts.upsert({
+        match: { customerNumber: "next" },
+        create: { contact: { kind: "organisation", name: "Acme", category: "customer" } }
+      })
+    ).rejects.toBeInstanceOf(SevdeskConfigurationError);
+    expect(calls).toBe(0);
   });
   it("rejects unsafe replace and mismatched create identity before transport", async () => {
     let calls = 0;

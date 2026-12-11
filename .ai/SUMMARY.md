@@ -17,12 +17,12 @@ stated activation matches the task.
 
 - [known-limitations.md](knowledge/known-limitations.md) — Records verified unresolved repository
   gaps and must be loaded for package validation, dependency, or release work, low-level
-  VAT-evidence decisions, e-invoice reference types, or invoice render responses.
+  VAT-evidence decisions, cost centres, e-invoice reference types, or document rendering.
 - [sdk-surface.md](knowledge/sdk-surface.md) — Maps the public client layers and naming and must
   be loaded when adopting the package or choosing between curated, lookup, tax, and raw calls.
 - [tenant-identifiers.md](knowledge/tenant-identifiers.md) — Separates official document-class
-  codes from tenant-assigned numbers and headings and must be loaded when invoice
-  numbers, customer numbers, number ranges, or values such as `RE` and `INV` appear.
+  codes from tenant-assigned numbers and headings and must be loaded for invoice, customer
+  or cost centre numbers, number ranges, or values such as `RE` and `INV`.
 
 ## Instructions
 

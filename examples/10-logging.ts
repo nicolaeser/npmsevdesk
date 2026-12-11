@@ -8,6 +8,7 @@ if (!apiToken) {
 
 const events: SevdeskLogEvent[] = [];
 
+// Log timings and rate limits without bodies, headers or query parameters.
 const client = createSevdeskClient({
   apiToken,
   logger: {
@@ -27,6 +28,7 @@ const client = createSevdeskClient({
 });
 
 try {
+  // Add an application event to the same log as the SDK requests.
   emitLog(client.logging, {
     type: "request",
     message: "listing invoices",

@@ -49,6 +49,11 @@ export interface InvoiceRenderData {
 }
 
 export type InvoiceRenderResult = CuratedOperationResult<"invoiceRender", InvoiceRenderData>;
+export type CreditNotePrintData = InvoiceRenderData;
+export type CreditNotePrintResult = CuratedOperationResult<
+  "sendCreditNoteByPrinting",
+  CreditNotePrintData
+>;
 
 export interface InvoiceRenderOptions {
   readonly forceReload?: boolean;
@@ -126,19 +131,29 @@ export function mapInvoiceXmlResult(
 export function mapInvoiceRenderResult(
   result: ResultFor<operations["invoiceRender"]>
 ): InvoiceRenderResult {
-  if (!isRecord(result.data)) {
-    throw new SevdeskResponseValidationError("sevdesk returned invalid invoice render data.", {
-      value: result.data
+  return mapResultData(result, renderedPdf(result.data, "invoice"));
+}
+
+export function mapCreditNotePrintResult(
+  result: ResultFor<operations["sendCreditNoteByPrinting"]>
+): CreditNotePrintResult {
+  return mapResultData(result, renderedPdf(result.data, "credit note"));
+}
+
+function renderedPdf(value: unknown, label: string): InvoiceRenderData {
+  if (!isRecord(value)) {
+    throw new SevdeskResponseValidationError(`sevdesk returned invalid ${label} render data.`, {
+      value
     });
   }
-  const pdf = result.data.pdf;
-  if (typeof pdf !== "string" || pdf.length === 0) {
+  const pdf = value.pdf;
+  if (typeof pdf !== "string" || pdf.trim().length === 0) {
     throw new SevdeskResponseValidationError(
-      "sevdesk returned no PDF content for the rendered invoice.",
-      { value: result.data }
+      `sevdesk returned no PDF content for the rendered ${label}.`,
+      { value }
     );
   }
-  return mapResultData(result, { kind: "pdf", pdf, ...renderSharedData(result.data) });
+  return { kind: "pdf", pdf, ...renderSharedData(value) };
 }
 
 export function mapDraftInvoiceResult(

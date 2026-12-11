@@ -15,7 +15,7 @@ sevdesk HTTP calls or another client. [Taxation](taxation.md) must also be loade
 behavior, [sevdesk integration safety](sevdesk-integration-safety.md) for transport or remote side
 effects, and [quality and testing](quality-testing.md) for validation.
 [Tenant identifiers](../knowledge/tenant-identifiers.md) must also be loaded when
-document numbers, customer numbers, number ranges, or official type codes are involved.
+document, customer or cost centre numbers, number ranges, or official type codes are involved.
 
 Unfamiliar package adoption should start with `README.md`,
 [the public surface map](../knowledge/sdk-surface.md), and the compile-checked programs in
@@ -41,8 +41,8 @@ with typed references and enums, and keep `client.request()` only for ungenerate
 - Curated entity inputs must use `SevdeskIdInput` and `refs.*` where a typed reference is required.
   Raw operations must retain their generated ID types. Strict lookups must require exactly one
   match; a `find*` lookup may make only the zero-match branch optional and must still reject
-  ambiguity. Check-account lookup must scan every page because its raw list operation has no
-  IBAN/name filter.
+  ambiguity. Check-account and cost centre lookups must scan all pages because their
+  collection requests lack the required exact filters.
 - Curated `list` and `get` inputs must use their resource-specific embed unions. `rawEmbed()` is the
   explicit reviewed compatibility escape for a newer server path; public types must not be widened
   to arbitrary strings.
@@ -112,10 +112,10 @@ with typed references and enums, and keep `client.request()` only for ungenerate
 - Unknown future response codes must remain observable. Known semantic APIs must not be widened to
   arbitrary `string` or `number` merely to accept unreviewed values.
 - The vendor specification currently represents 154 official operations. Additional
-  live operations already exist in checked-in `src/resources`. `contactAddressId` is
-  a deprecated compatibility alias for `getContactAddressById`, not an extra
-  endpoint. The alias must be preserved unless a deliberate breaking release
-  removes it.
+  operations exist in checked-in `src/resources`. The public operation metadata in
+  `src/client/operations.ts` must preserve the deprecation of the legacy invoice status call.
+  `contactAddressId` is a deprecated compatibility alias for `getContactAddressById`.
+  The alias must be preserved unless a deliberate breaking release removes it.
 - Generated type changes and public type-only changes can be breaking. Patch is a compatible fix,
   minor is a backward-compatible addition, and major is a removed/renamed export, changed default,
   changed request/result contract, or dropped runtime.

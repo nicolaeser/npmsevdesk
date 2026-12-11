@@ -6,7 +6,12 @@ import {
   mapSentCreditNoteResult
 } from "../domain/result-mappers.js";
 import type { SevdeskCreditNote } from "../domain/models.js";
-import { normalizeCreatedCreditNote, requireValue } from "../domain/normalizers.js";
+import {
+  normalizeCreatedCreditNote,
+  normalizeNamed,
+  requireCollection,
+  requireValue
+} from "../domain/normalizers.js";
 import type {
   CreatedCreditNote,
   CreatedCreditNoteResult,
@@ -17,6 +22,7 @@ import type {
 import type { SevdeskId, SevdeskIdInput, SevdeskReference } from "../types/references.js";
 import { CreditNoteStatus } from "../enums/domain-enums.js";
 import { SevdeskConfigurationError, SevdeskResponseValidationError } from "../utils/errors.js";
+import { mapPaginatedResultData } from "../utils/result.js";
 import { validateSevdeskDateString } from "../utils/validation.js";
 import type { components } from "../types/openapi.js";
 import {
@@ -28,12 +34,19 @@ import {
 } from "./builders.js";
 import type { CreditNoteEmbedInput } from "./embed.js";
 import { creditNoteListQuery } from "./filters.js";
+import {
+  requirePositionOwner,
+  type CreditNotePositionListOptions,
+  type CreditNotePositionListResult
+} from "./positions.js";
 import type { DocumentLayoutInput, SetLayoutWorkflowResult } from "./layout.js";
 import {
+  mapCreditNotePrintResult,
   mapDraftCreditNoteResult,
   mapOpenCreditNoteResult,
   mapPdfResult,
   type CreditNotePdfResult,
+  type CreditNotePrintResult,
   type DocumentPdfOptions,
   type DraftCreditNoteResult,
   type OpenCreditNoteResult,
@@ -41,10 +54,13 @@ import {
 } from "./document-output.js";
 import {
   asRequest,
+  costCentreFields,
   forwardCompatibleBody,
   forwardCompatibleRequest,
   numericId,
+  pageQueryWithEmbed,
   requireEntityId,
+  requireMatchingResultId,
   wireReference
 } from "./internal.js";
 import type {
@@ -65,6 +81,7 @@ import type {
 } from "./types.js";
 
 export interface CreditNoteUpdateFields {
+  readonly costCentre?: SevdeskReference<"CostCentre">;
   readonly header?: string | null;
   readonly headText?: string | null;
   readonly footText?: string | null;
@@ -79,8 +96,11 @@ export interface CreditNoteUpdateFields {
 }
 
 export type CreditNoteUpdateInput = RequireAtLeastOne<CreditNoteUpdateFields>;
+export type CreditNoteDeleteResult = WorkflowActionReceipt<"deletecreditNote">;
 
-type CreditNoteWireUpdate = components["schemas"]["Model_creditNoteUpdate"];
+type CreditNoteWireUpdate = components["schemas"]["Model_creditNoteUpdate"] & {
+  readonly costCentre?: { id: number; objectName: "CostCentre" };
+};
 
 export type CreditNoteUpdateWorkflowOperationId = "getcreditNoteById" | "updatecreditNote";
 
@@ -220,21 +240,50 @@ export class CreditNotesBundle {
     );
     return mapCreditNoteListResult(result);
   }
+  public async listPositions(
+    creditNoteId?: SevdeskIdInput,
+    options: CreditNotePositionListOptions = {},
+    requestOptions?: CuratedRequestOptions
+  ): Promise<CreditNotePositionListResult> {
+    const id = creditNoteId === undefined ? undefined : numericId(creditNoteId, "credit note");
+    const result = await this.client.raw.creditNotePos.getcreditNotePositions(
+      asRequest<"getcreditNotePositions">(
+        {
+          query: {
+            ...(id === undefined
+              ? {}
+              : { "creditNote[id]": id, "creditNote[objectName]": "creditNote" }),
+            ...pageQueryWithEmbed(options, "credit-note positions")
+          }
+        },
+        requestOptions
+      )
+    );
+    return mapPaginatedResultData(
+      result,
+      requireCollection(result.data, "credit-note position").map((row) => {
+        const position = normalizeNamed(row, "CreditNotePos", "credit-note position");
+        requirePositionOwner(position.creditNote, "CreditNote", id);
+        return position;
+      })
+    );
+  }
   public async get(
     creditNoteId: SevdeskIdInput,
     embed: readonly CreditNoteEmbedInput[] = [],
     requestOptions?: CuratedRequestOptions
   ): Promise<CreditNoteResult> {
+    const id = numericId(creditNoteId, "credit note");
     const result = await this.client.raw.creditNote.getcreditNoteById(
       asRequest<"getcreditNoteById">(
         {
-          path: { creditNoteId: numericId(creditNoteId, "credit note") },
+          path: { creditNoteId: id },
           ...(embed.length ? { extraQuery: { embed } } : {})
         },
         requestOptions
       )
     );
-    return mapCreditNoteResult(result);
+    return requireMatchingResultId(mapCreditNoteResult(result), id);
   }
   public async update(
     creditNoteId: SevdeskIdInput,
@@ -257,11 +306,7 @@ export class CreditNotesBundle {
     } catch (error) {
       throw context.error(error, { partial: {} });
     }
-    if (before.status !== "DRAFT" && before.statusCode !== CreditNoteStatus.DRAFT) {
-      throw new SevdeskConfigurationError(
-        `Only draft credit notes can be updated through the curated API (status=${before.status}, code=${before.statusCode}).`
-      );
-    }
+    assertDraftCreditNote(before);
     const partial: {
       before: SevdeskCreditNote;
       receipt?: WorkflowActionReceipt<"updatecreditNote">;
@@ -284,6 +329,25 @@ export class CreditNotesBundle {
     } catch (error) {
       throw context.error(error, { partial });
     }
+  }
+  public async delete(
+    creditNoteId: SevdeskIdInput,
+    options: { readonly confirm: true },
+    requestOptions?: CuratedRequestOptions
+  ): Promise<CreditNoteDeleteResult> {
+    if (options?.confirm !== true) {
+      throw new SevdeskConfigurationError("creditNotes.delete requires { confirm: true }.");
+    }
+    const id = numericId(creditNoteId, "credit note");
+    const current = await this.get(id, [], requestOptions);
+    assertDraftCreditNote(current.data);
+    const result = await this.client.raw.creditNote.deletecreditNote(
+      asRequest<"deletecreditNote">(
+        { path: { creditNoteId: id } },
+        workflowWriteOptions(requestOptions)
+      )
+    );
+    return workflowActionReceipt("deletecreditNote", result);
   }
   public async create(
     input: CreditNoteFactoryInput,
@@ -452,6 +516,25 @@ export class CreditNotesBundle {
       )
     );
   }
+  public async sendByPrinting(
+    creditNoteId: SevdeskIdInput,
+    options: { readonly confirm: true },
+    requestOptions?: CuratedRequestOptions
+  ): Promise<CreditNotePrintResult> {
+    if (options?.confirm !== true) {
+      throw new SevdeskConfigurationError("creditNotes.sendByPrinting requires { confirm: true }.");
+    }
+    const result = await this.client.raw.creditNote.sendCreditNoteByPrinting(
+      asRequest<"sendCreditNoteByPrinting">(
+        {
+          path: { creditNoteId: numericId(creditNoteId, "credit note") },
+          query: { sendType: "PRN" }
+        },
+        workflowWriteOptions(requestOptions)
+      )
+    );
+    return mapCreditNotePrintResult(result);
+  }
   public async markAsSent(
     creditNoteId: SevdeskIdInput,
     delivery: MarkSentDelivery = { channel: "mark-sent" },
@@ -614,6 +697,14 @@ function refineCreditNoteWorkflow<
   >;
 }
 
+function assertDraftCreditNote(creditNote: SevdeskCreditNote): void {
+  if (creditNote.status !== "DRAFT" || creditNote.statusCode !== CreditNoteStatus.DRAFT) {
+    throw new SevdeskConfigurationError(
+      `Only draft credit notes can be updated or deleted through the curated API (status=${creditNote.status}, code=${creditNote.statusCode}).`
+    );
+  }
+}
+
 function buildCreditNoteUpdatePayload(
   input: CreditNoteUpdateInput
 ): ReturnType<
@@ -645,6 +736,7 @@ function buildCreditNoteUpdatePayload(
     ...(input.footText === undefined ? {} : { footText: input.footText }),
     ...(input.address === undefined ? {} : { address: input.address }),
     ...(input.creditNoteDate === undefined ? {} : { creditNoteDate: input.creditNoteDate }),
+    ...costCentreFields(input.costCentre),
     ...(input.currency === undefined ? {} : { currency: input.currency }),
     ...(input.customerInternalNote === undefined
       ? {}

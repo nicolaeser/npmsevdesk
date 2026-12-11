@@ -16,6 +16,7 @@ if (!apiToken) {
 const client = createSevdeskClient({ apiToken });
 
 try {
+  // Match by customer number. Only new contacts get the address below.
   const synchronized = await client.contacts.upsert(
     {
       match: { customerNumber: "K-10042" },
@@ -45,6 +46,8 @@ try {
     },
     { rollback: "best-effort" }
   );
+
+  // Each run adds a new email and custom field, even for an existing contact.
   const contactId = refs.contact(Number(synchronized.data.contact.id)).id;
   const email = await client.contacts.communicationWays.create(contactId, {
     type: CommunicationWayType.EMAIL,
@@ -62,6 +65,8 @@ try {
     communicationWay: email.data.communicationWay,
     customField: customField.data
   });
+
+  // Only remove the field created by this run.
   if (process.env.SEVDESK_REMOVE_CUSTOM_FIELD === "I_UNDERSTAND_THIS_DELETES_DATA") {
     const customFieldId = refs.contactCustomField(Number(customField.data.id)).id;
     await client.contacts.customFields.remove(contactId, customFieldId, { confirm: true });

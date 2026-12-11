@@ -1,3 +1,4 @@
+import { expectRejectedCall } from "./type-assertions.js";
 import type { SevdeskClient } from "../src/client/sevdesk-client.js";
 import { InvoiceType } from "../src/enums/domain-enums.js";
 
@@ -19,7 +20,5 @@ void client.sequences.next({
   objectType: "Contact"
 });
 
-// @ts-expect-error tenant prefixes are not official invoice types
-void client.sequences.next({ objectType: "Invoice", type: "INV." });
-// @ts-expect-error tenant prefixes are not official order types
-void client.sequences.next({ objectType: "Order", type: "OC." });
+expectRejectedCall(client.sequences.next, { objectType: "Invoice", type: "INV." });
+expectRejectedCall(client.sequences.next, { objectType: "Order", type: "OC." });

@@ -18,6 +18,8 @@ const client = createSevdeskClient({ apiToken });
 
 try {
   const invoiceDate = formatSevdeskDate();
+
+  // Look up numbering, users and templates in parallel.
   const [nextCustomerNumber, users, invoiceNumber, template] = await Promise.all([
     client.contacts.nextCustomerNumber(),
     client.users.list({ limit: 1, countAll: true }),
@@ -27,6 +29,8 @@ try {
   console.log(nextCustomerNumber.data, users.data[0]?.id);
   console.log(invoiceNumber.data.formatted, invoiceNumber.data.format);
   console.log(template?.id);
+
+  // Prepare a monthly invoice locally without creating a recurring charge.
   const recurring = buildInvoicePayload({
     invoice: {
       invoiceDate,
@@ -58,6 +62,8 @@ try {
     embed: ["part", "unity"]
   });
   console.log(positions.data[0]?.taxRate, positions.pagination);
+
+  // This can change the first line's price and permanently lock the invoice.
   if (process.env.SEVDESK_ALLOW_DOCUMENT_WRITES === "true") {
     const invoiceId = 42;
     const first = positions.data[0];

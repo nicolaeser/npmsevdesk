@@ -43,6 +43,7 @@ export type VoucherEmbed =
   "costCentre" | "document" | "origin" | "supplier" | "tags" | "taxRule" | "taxSet";
 
 export type CreditNoteEmbed =
+  | "costCentre"
   | "addressCountry"
   | "contact"
   | "contact.parent"

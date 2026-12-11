@@ -203,6 +203,39 @@ describe("exact lookup resolvers", () => {
       SevdeskResponseValidationError
     );
   });
+  it("normalizes positive decimal part IDs while preserving the original page evidence", async () => {
+    const part = { id: "0003", objectName: "Part", partNumber: "S-1" };
+    const client = createSevdeskClient({
+      apiToken: "test-token",
+      axiosInstance: axios.create({
+        adapter: adapter((config) => {
+          expect(config).toMatchObject({ method: "get", url: "/Part", params: { partNumber: "S-1" } });
+          return jsonResponse(config, { objects: [part], total: 1 });
+        })
+      })
+    });
+    const result = await client.lookup.part({ partNumber: "S-1" });
+    expect(result.data.id).toBe(3);
+    expect(result.pages[0]?.objects).toEqual([part]);
+    expect(result.json[0]?.objects).toEqual([part]);
+    expect(result.raw[0]?.data.objects).toEqual([part]);
+  });
+  it.each(["0", "-1", "1.5", "1e2", "9007199254740992"])(
+    "rejects invalid matched part ID %s even for optional lookups",
+    async (id) => {
+      const client = createSevdeskClient({
+        apiToken: "test-token",
+        axiosInstance: axios.create({
+          adapter: adapter((config) =>
+            jsonResponse(config, { objects: [{ id, objectName: "Part", partNumber: "S-1" }], total: 1 })
+          )
+        })
+      });
+      await expect(client.lookup.findPart({ partNumber: "S-1" })).rejects.toBeInstanceOf(
+        SevdeskResponseValidationError
+      );
+    }
+  );
   it("resolves an OSS-ready StaticCountry without requiring its numeric ID", async () => {
     const client = createSevdeskClient({
       apiToken: "test-token",

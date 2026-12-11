@@ -1,3 +1,5 @@
+import { expectTypeOf } from "vitest";
+import { expectRejectedCall } from "./type-assertions.js";
 import {
   BookkeepingSystem,
   EuConsumerTaxation,
@@ -36,8 +38,7 @@ const currentOss = resolveTaxSelection(
   BookkeepingSystem.CURRENT
 );
 
-// @ts-expect-error OSS presets require an exact StaticCountry lookup result, not only a code.
-taxes.revenue.ossElectronicService({ destinationCountry: "FR", rate: 20 });
+expectRejectedCall(taxes.revenue.ossElectronicService, { destinationCountry: "FR", rate: 20 });
 
 const inheritedInvoice = {
   invoice: {
@@ -59,23 +60,22 @@ const inheritedVoucher = {
   positions: [{ net: true, sumNet: 100, accountDatev: refs.accountDatev(1) }]
 } satisfies VoucherFactoryInput;
 
-const invalidInvoiceRule: InvoiceFactoryInput = {
+const invalidInvoiceRule = {
   invoice: {
     invoiceDate: "2026-07-31",
     contact: refs.contact(1),
     contactPerson: refs.sevUser(2),
     currency: "EUR",
-    // @ts-expect-error Expense tax configurations cannot be used on sales invoices.
     tax: taxes.manual.expense({
       bookkeepingSystem: "2.0",
       taxRule: ExpenseTaxRule.DEDUCTIBLE_INPUT_TAX
     })
   },
   positions: [{ quantity: 1, price: 100, taxRate: 19, unity: refs.unity(1) }]
-};
+} as const;
+expectTypeOf(invalidInvoiceRule).not.toExtend<InvoiceFactoryInput>();
 
-// @ts-expect-error Only a resolved plan supplies an inheritable default rate.
-const missingRawRate: InvoiceFactoryInput = {
+const missingRawRate = {
   invoice: {
     invoiceDate: "2026-07-31",
     contact: refs.contact(1),
@@ -87,10 +87,10 @@ const missingRawRate: InvoiceFactoryInput = {
     })
   },
   positions: [{ quantity: 1, price: 100, unity: refs.unity(1) }]
-};
+} as const;
+expectTypeOf(missingRawRate).not.toExtend<InvoiceFactoryInput>();
 
-const invalidVoucherDirection: VoucherFactoryInput = {
-  // @ts-expect-error A revenue rule cannot be paired with an expense voucher.
+const invalidVoucherDirection = {
   voucher: {
     voucherDate: "2026-07-31",
     creditDebit: "expense",
@@ -100,20 +100,20 @@ const invalidVoucherDirection: VoucherFactoryInput = {
     })
   },
   positions: [{ net: true, sumNet: 100, taxRate: 19, accountDatev: refs.accountDatev(1) }]
-};
+} as const;
+expectTypeOf(invalidVoucherDirection).not.toExtend<VoucherFactoryInput>();
 
-const invalidResolvedOssVoucher: VoucherFactoryInput = {
+const invalidResolvedOssVoucher = {
   voucher: {
     voucherDate: "2026-07-31",
     creditDebit: "revenue",
-    // @ts-expect-error Resolved OSS plans remain forbidden for revenue vouchers.
     tax: currentOss
   },
   positions: [{ net: true, sumNet: 100, accountDatev: refs.accountDatev(1) }]
-};
+} as const;
+expectTypeOf(invalidResolvedOssVoucher).not.toExtend<VoucherFactoryInput>();
 
-const missingCreditNoteSource: CreditNoteFactoryInput = {
-  // @ts-expect-error UNDERACHIEVEMENT credit notes require a source invoice in 2.0.
+const missingCreditNoteSource = {
   creditNote: {
     creditNoteDate: "2026-07-31",
     contact: refs.contact(1),
@@ -123,19 +123,20 @@ const missingCreditNoteSource: CreditNoteFactoryInput = {
     tax: currentOss
   },
   positions: [{ quantity: 1, price: 10, unity: refs.unity(1) }]
-};
+} as const;
+expectTypeOf(missingCreditNoteSource).not.toExtend<CreditNoteFactoryInput>();
 
-const bareCuratedTax: InvoiceFactoryInput = {
+const bareCuratedTax = {
   invoice: {
     invoiceDate: "2026-07-31",
     contact: refs.contact(1),
     contactPerson: refs.sevUser(2),
     currency: "EUR",
-    // @ts-expect-error Bare wire fields require the explicit taxes.manual.sales() escape hatch.
     tax: { bookkeepingSystem: "2.0", taxRule: SalesTaxRule.STANDARD_TAXABLE }
   },
   positions: [{ quantity: 1, price: 100, taxRate: 19, unity: refs.unity(1) }]
-};
+} as const;
+expectTypeOf(bareCuratedTax).not.toExtend<InvoiceFactoryInput>();
 
 clientSideVatEvidence({
   status: "valid",
@@ -145,15 +146,13 @@ clientSideVatEvidence({
   provider: "VIES"
 });
 
-// @ts-expect-error Valid VAT-ID evidence requires auditable verification fields.
-clientSideVatEvidence({ status: "valid", value: "FR12345678901" });
+expectRejectedCall(clientSideVatEvidence, { status: "valid", value: "FR12345678901" });
 
 function clientSideVatEvidence(value: import("../src/index.js").VatIdEvidence): void {
   void value;
 }
 
-// @ts-expect-error A small-business decision requires an explicit caller assertion.
-client.taxes.resolveDigitalService({
+expectRejectedCall(client.taxes.resolveDigitalService, {
   sellerTaxScheme: SellerTaxScheme.SMALL_BUSINESS,
   customer: { type: "consumer", country: "DE" }
 });
@@ -164,28 +163,26 @@ client.taxes.resolveSale({
   effectiveDate: "2026-07-31"
 });
 
-// @ts-expect-error Canonical customerType and compatibility type are mutually exclusive.
-client.taxes.resolveSale({ country: "DE", customerType: "business", type: "company" });
+expectRejectedCall(client.taxes.resolveSale, {
+  country: "DE",
+  customerType: "business",
+  type: "company"
+});
 
-// @ts-expect-error Destination-only fields require the explicit OSS branch.
-client.taxes.resolveSale({ country: "NL", destinationRate: 21 });
+expectRejectedCall(client.taxes.resolveSale, { country: "NL", destinationRate: 21 });
 
 const consumerWithVat = {
   country: "FR",
   customerType: TaxCustomerType.CONSUMER,
   vatId: { status: "invalid", value: "FR123" }
 } as const;
-// @ts-expect-error Consumer sales cannot carry business VAT-ID evidence.
-client.taxes.resolveSale(consumerWithVat);
+expectRejectedCall(client.taxes.resolveSale, consumerWithVat);
 
-// @ts-expect-error The omitted customer type defaults to consumer, so VAT evidence is invalid.
-client.taxes.resolveSale({ country: "FR", vatId: { status: "not-checked" } });
+expectRejectedCall(client.taxes.resolveSale, { country: "FR", vatId: { status: "not-checked" } });
 
-// @ts-expect-error VAT evidence age is meaningful only when VAT evidence is supplied.
-client.taxes.resolveSale({ country: "FR", vatEvidenceMaxAgeDays: 30 });
+expectRejectedCall(client.taxes.resolveSale, { country: "FR", vatEvidenceMaxAgeDays: 30 });
 
-// @ts-expect-error Evidence age is evaluated only for a verified VALID result.
-client.taxes.resolveSale({
+expectRejectedCall(client.taxes.resolveSale, {
   country: "FR",
   type: "company",
   vatId: { status: "unavailable" },
@@ -198,11 +195,9 @@ const consumerWithBusinessFallback = {
   euBusinessWithoutVat: "tax-as-consumer",
   euConsumerTaxation: EuConsumerTaxation.OSS_DESTINATION
 } as const;
-// @ts-expect-error euBusinessWithoutVat is a business-only decision.
-client.taxes.resolveSale(consumerWithBusinessFallback);
+expectRejectedCall(client.taxes.resolveSale, consumerWithBusinessFallback);
 
-// @ts-expect-error §19 selection makes OSS and destination-rate fields inapplicable.
-client.taxes.resolveSale({
+expectRejectedCall(client.taxes.resolveSale, {
   country: "FR",
   smallBusiness: true,
   euConsumerTaxation: EuConsumerTaxation.OSS_DESTINATION,
@@ -215,8 +210,7 @@ const smallBusinessWithVat = {
   smallBusiness: true,
   vatId: { status: "invalid" }
 } as const;
-// @ts-expect-error §19 selection does not consume VAT-ID evidence.
-client.taxes.resolveSale(smallBusinessWithVat);
+expectRejectedCall(client.taxes.resolveSale, smallBusinessWithVat);
 
 const validFrenchVat = {
   status: "valid",
@@ -226,8 +220,7 @@ const validFrenchVat = {
   provider: "VIES"
 } as const;
 
-// @ts-expect-error Valid VAT evidence selects B2B treatment; OSS fields would be ignored.
-client.taxes.resolveSale({
+expectRejectedCall(client.taxes.resolveSale, {
   country: "FR",
   customerType: TaxCustomerType.BUSINESS,
   vatId: validFrenchVat,
@@ -240,8 +233,7 @@ const validVatWithFallback = {
   vatId: validFrenchVat,
   euBusinessWithoutVat: "fail"
 } as const;
-// @ts-expect-error euBusinessWithoutVat is inapplicable after valid VAT evidence.
-client.taxes.resolveSale(validVatWithFallback);
+expectRejectedCall(client.taxes.resolveSale, validVatWithFallback);
 
 client.taxes.resolveSale({
   country: "FR",
@@ -267,8 +259,7 @@ client.taxes.resolveSale({
   rateLookup: datedFrenchRate
 });
 
-// @ts-expect-error An OSS destination decision does not consume the German domestic rate.
-client.taxes.resolveSale({
+expectRejectedCall(client.taxes.resolveSale, {
   country: "FR",
   euConsumerTaxation: EuConsumerTaxation.OSS_DESTINATION,
   domesticTaxRate: 19
@@ -286,27 +277,23 @@ const ossWithUndatedRate = {
   euConsumerTaxation: EuConsumerTaxation.OSS_DESTINATION,
   rateLookup: undatedFrenchRate
 } as const;
-// @ts-expect-error A stored rate lookup must be tied to an exact calendar day.
-client.taxes.resolveSale(ossWithUndatedRate);
+expectRejectedCall(client.taxes.resolveSale, ossWithUndatedRate);
 
-// @ts-expect-error Explicit rate and rate lookup are mutually exclusive rate modes.
-client.taxes.resolveSale({
+expectRejectedCall(client.taxes.resolveSale, {
   country: "FR",
   euConsumerTaxation: EuConsumerTaxation.OSS_DESTINATION,
   destinationRate: 20,
   rateLookup: datedFrenchRate
 });
 
-// @ts-expect-error Explicit rate and application provider are mutually exclusive rate modes.
-client.taxes.resolveSale({
+expectRejectedCall(client.taxes.resolveSale, {
   country: "FR",
   euConsumerTaxation: EuConsumerTaxation.OSS_DESTINATION,
   destinationRate: 20,
   rateSource: { getStandardRate: () => ({ ratePercent: 20, version: "test" }) }
 });
 
-// @ts-expect-error Lookup evidence and an application provider are mutually exclusive rate modes.
-client.taxes.resolveSale({
+expectRejectedCall(client.taxes.resolveSale, {
   country: "FR",
   euConsumerTaxation: EuConsumerTaxation.OSS_DESTINATION,
   rateLookup: datedFrenchRate,
@@ -323,10 +310,9 @@ const canonicalSaleInput = {
 } satisfies GermanSaleTaxInput;
 void canonicalSaleInput;
 
-client.taxes.resolveSale({
+expectRejectedCall(client.taxes.resolveSale, {
   country: "DE",
   template: "german-saas",
-  // @ts-expect-error A sale template and explicit product are mutually exclusive.
   product: "electronic-service"
 });
 
@@ -419,12 +405,10 @@ client.taxes.resolveDigitalService({
   customer: { type: "consumer", country: "DE" }
 });
 
-// @ts-expect-error ReceiptGuidance selectors are mutually exclusive.
-client.taxes.listGuidance({ scope: "expense", accountNumber: 3400 });
+expectRejectedCall(client.taxes.listGuidance, { scope: "expense", accountNumber: 3400 });
 
-client.taxes.checkVoucherCompatibility({
+expectRejectedCall(client.taxes.checkVoucherCompatibility, {
   direction: "expense",
-  // @ts-expect-error Voucher account identity is exactly one id or account number.
   account: { ...refs.accountDatev(1), accountNumber: "3400" },
   taxRule: ExpenseTaxRule.DEDUCTIBLE_INPUT_TAX,
   taxRate: 19
@@ -450,12 +434,6 @@ async function verifyDiscriminatedVoucherCheck(): Promise<void> {
 
 void inheritedInvoice;
 void inheritedVoucher;
-void invalidInvoiceRule;
-void missingRawRate;
-void invalidVoucherDirection;
-void invalidResolvedOssVoucher;
-void missingCreditNoteSource;
-void bareCuratedTax;
 void verifyDiscriminatedVoucherCheck;
 void verifyCorrelatedSaleDecision;
 void verifyCorrelatedQuoteBasis;

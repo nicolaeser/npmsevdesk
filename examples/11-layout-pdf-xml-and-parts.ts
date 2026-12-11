@@ -13,6 +13,7 @@ if (!apiToken) {
 
 const client = createSevdeskClient({ apiToken });
 
+// Replace the sample IDs with records from your test tenant.
 const invoiceId = 42;
 const orderId = 77;
 const partId = 91;
@@ -26,6 +27,8 @@ try {
   const named = await client.layout.findTemplate({ type: "Invoice", name: "Standard" });
   console.log(templates.data, letterpapers.data, named?.id);
   console.log(parts.data, parts.pagination);
+
+  // Fetch the files and stock data in parallel.
   const [part, stock, pdf, xml] = await Promise.all([
     client.parts.get(partId),
     client.parts.getStock(partId),
@@ -35,6 +38,8 @@ try {
   console.log(part.data.status, part.data.statusCode, stock.data);
   console.log(pdf.data.filename, pdf.data.mimeType, pdf.data.content?.length);
   console.log(xml.data);
+
+  // Layout changes and rendering both write to the invoice.
   if (process.env.SEVDESK_ALLOW_DOCUMENT_WRITES === "true") {
     const template = templates.data[0];
     if (!template) throw new Error("The tenant has no invoice template.");
@@ -50,6 +55,8 @@ try {
     });
     console.log(rendered.data.kind, rendered.data.pdf.length);
   }
+
+  // Creating an order PDF can commit the order.
   if (process.env.SEVDESK_ALLOW_ORDER_COMMIT === "true") {
     const orderPdf = await client.orders.getPdf(orderId, {
       confirmCommit: true,
@@ -58,11 +65,15 @@ try {
     });
     console.log(orderPdf.data.filename);
   }
+
+  // Reopening the invoice unlinks its payment transactions.
   if (process.env.SEVDESK_ALLOW_TRANSACTION_UNLINK === "true") {
     await client.invoices.resetToOpen(invoiceId, {
       confirmUnlinkTransactions: true
     });
   }
+
+  // Create one part and change the price of the existing sample part.
   if (process.env.SEVDESK_ALLOW_PART_WRITES === "true") {
     const created = await client.parts.create({
       name: "Support plan",

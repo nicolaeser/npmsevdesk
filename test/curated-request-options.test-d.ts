@@ -1,5 +1,16 @@
+import { expectTypeOf } from "vitest";
 import type {
   ContactsBundle,
+  ContactAccountingModule,
+  ContactAddressesModule,
+  ContactCommunicationWaysModule,
+  ContactCustomFieldsModule,
+  ContactFieldSettingsModule,
+  CostCentresBundle,
+  DocumentsBundle,
+  OrderPositionsBundle,
+  PrivateTransactionRulesBundle,
+  ExportsBundle,
   CreditNotesBundle,
   CuratedRequestOptions,
   InvoicesBundle,
@@ -27,6 +38,16 @@ type AssertAllMethods<TAudit extends { [TKey in keyof TAudit]: true }> = TAudit;
 type _BundlesExport = Assert<Equal<BundlesCuratedRequestOptions, CuratedRequestOptions>>;
 type _FocusedExport = Assert<Equal<FocusedCuratedRequestOptions, CuratedRequestOptions>>;
 type _Contacts = AssertAllMethods<MethodRequestOptionAudit<ContactsBundle>>;
+type _ContactAccountingModule = AssertAllMethods<MethodRequestOptionAudit<ContactAccountingModule>>;
+type _ContactAddressesModule = AssertAllMethods<MethodRequestOptionAudit<ContactAddressesModule>>;
+type _ContactCommunicationWaysModule = AssertAllMethods<MethodRequestOptionAudit<ContactCommunicationWaysModule>>;
+type _ContactCustomFieldsModule = AssertAllMethods<MethodRequestOptionAudit<ContactCustomFieldsModule>>;
+type _ContactFieldSettingsModule = AssertAllMethods<MethodRequestOptionAudit<ContactFieldSettingsModule>>;
+type _CostCentresBundle = AssertAllMethods<MethodRequestOptionAudit<CostCentresBundle>>;
+type _DocumentsBundle = AssertAllMethods<MethodRequestOptionAudit<DocumentsBundle>>;
+type _OrderPositionsBundle = AssertAllMethods<MethodRequestOptionAudit<OrderPositionsBundle>>;
+type _PrivateTransactionRulesBundle = AssertAllMethods<MethodRequestOptionAudit<PrivateTransactionRulesBundle>>;
+type _ExportsBundle = AssertAllMethods<MethodRequestOptionAudit<ExportsBundle>>;
 type _Invoices = AssertAllMethods<MethodRequestOptionAudit<InvoicesBundle>>;
 type _Orders = AssertAllMethods<MethodRequestOptionAudit<OrdersBundle>>;
 type _Vouchers = AssertAllMethods<MethodRequestOptionAudit<VouchersBundle>>;
@@ -43,10 +64,8 @@ const validOptions = {
 } satisfies CuratedRequestOptions;
 void validOptions;
 
-// @ts-expect-error timeoutMs is expressed in milliseconds as a number
-const invalidTimeout: CuratedRequestOptions = { timeoutMs: "15000" };
-void invalidTimeout;
+const invalidTimeout = { timeoutMs: "15000" } as const;
+expectTypeOf(invalidTimeout).not.toExtend<CuratedRequestOptions>();
 
-// @ts-expect-error resource versions use "default" or a numeric major.minor pair
-const invalidResourceVersion: CuratedRequestOptions = { resourceVersion: "latest" };
-void invalidResourceVersion;
+const invalidResourceVersion = { resourceVersion: "latest" } as const;
+expectTypeOf(invalidResourceVersion).not.toExtend<CuratedRequestOptions>();

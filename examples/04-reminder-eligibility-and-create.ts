@@ -7,9 +7,12 @@ if (!apiToken) {
 }
 
 const client = createSevdeskClient({ apiToken });
+
+// Choose a test invoice. An eligible invoice gets a new reminder.
 const invoiceId = 42;
 
 try {
+  // Check the outstanding balance and due date before creating a reminder.
   const check = await client.reminders.checkEligibility(invoiceId);
   if (!check.data.eligible) {
     console.log(check.data.reason, check.data.message);
@@ -19,6 +22,8 @@ try {
       dueAt: check.data.dueAt,
       overdueByDays: check.data.overdueByDays
     });
+
+    // Email requires explicit opt-in. Otherwise the reminder stays a draft.
     if (process.env.SEVDESK_SEND_REMINDER === "I_UNDERSTAND_THIS_SENDS_EMAIL") {
       const sent = await client.reminders.create({
         invoiceId,

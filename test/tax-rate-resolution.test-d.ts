@@ -1,3 +1,4 @@
+import { expectTypeOf } from "vitest";
 import {
   resolveCountryRate,
   selectCountryRate,
@@ -26,7 +27,6 @@ const undatedSnapshot: ResolvedVatRate = {
   version: "snapshot"
 };
 
-// @ts-expect-error a dated resolved rate always carries its UTC calendar day
-const missingDate: DatedResolvedVatRate = undatedSnapshot;
+expectTypeOf(undatedSnapshot).not.toExtend<DatedResolvedVatRate>();
 
-void [selected.asOf, resolved, provider, missingDate];
+void [selected.asOf, resolved, provider];

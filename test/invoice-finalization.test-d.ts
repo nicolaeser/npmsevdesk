@@ -1,5 +1,8 @@
+import { expectTypeOf } from "vitest";
+import { expectRejectedCall } from "./type-assertions.js";
 import {
   createInvoiceFinalizationCheckpoint,
+  type InvoiceFinalizationCheckpoint,
   type InvoiceFinalizationFailurePartial,
   parseInvoiceFinalizationCheckpoint,
   type createSevdeskClient,
@@ -36,8 +39,9 @@ declare const resumeError: SevdeskWorkflowError<
 const recoveryCheckpoint = resumeError.partial.checkpoint;
 const broadlyParsedCheckpoint = parseInvoiceFinalizationCheckpoint("{}");
 
-// @ts-expect-error parse intentionally has no generic assertion overload.
-parseInvoiceFinalizationCheckpoint<typeof persistedCheckpoint.plan>("{}");
+expectTypeOf(parseInvoiceFinalizationCheckpoint).toEqualTypeOf<
+  (serialized: string) => InvoiceFinalizationCheckpoint
+>();
 
 const input = {
   ...persistedCheckpoint,
@@ -55,9 +59,8 @@ async function typeContract() {
   const bookingOperation: "bookInvoice" = reconciliation.data.actions.booking.operationId;
   const enshrinementOperation: "invoiceEnshrine" =
     reconciliation.data.actions.enshrinement.operationId;
-  await client.invoices.resumeFinalization({
+  expectRejectedCall(client.invoices.resumeFinalization, {
     ...reconciliation.data.checkpoint,
-    // @ts-expect-error getInvoiceById steps cannot replace completed/uncertain write history.
     completedSteps: reconciliation.steps
   });
   const resumed = await client.invoices.resumeFinalization({
@@ -68,9 +71,8 @@ async function typeContract() {
   for (const step of resumed.steps) {
     const operation: "getInvoiceById" | "invoiceSendBy" | "bookInvoice" | "invoiceEnshrine" =
       step.operationId;
-    // @ts-expect-error This concrete plan cannot execute email delivery.
-    const impossible: "sendInvoiceViaEMail" = step.operationId;
-    void [operation, impossible];
+    expectTypeOf<"sendInvoiceViaEMail">().not.toExtend<typeof step.operationId>();
+    void operation;
   }
   if (resumed.data.status === "resumed") {
     const complete: true = resumed.data.reconciliation.complete;

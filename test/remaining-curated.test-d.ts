@@ -1,3 +1,4 @@
+import { expectRejectedCall } from "./type-assertions.js";
 import type { SevdeskClient } from "../src/client/sevdesk-client.js";
 import type {
   CheckAccountDeleteResult,
@@ -42,6 +43,9 @@ async function remainingCuratedContracts(): Promise<void> {
   const sameExports = client.bundles.exports;
   void sameTags.list;
   void sameExports.invoices;
+  const range = { startDate: 100, endDate: 200, scope: "EXTCD" };
+  await sameExports.legacyDatevCsv({ ...range, includeUnpaid: true });
+  expectRejectedCall(sameExports.legacyDatevCsv, { ...range, confirmEnshrineDocuments: false });
 }
 
 void remainingCuratedContracts;

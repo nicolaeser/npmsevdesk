@@ -1,8 +1,8 @@
 # Known limitations
 
 This document applies when planning package validation, dependency, or release work, relying on
-published repository context, using low-level VAT-ID evidence, using e-invoice reference types, or
-reading invoice render responses.
+published repository context, using low-level VAT-ID evidence, cost centre contracts or
+e-invoice reference types, or reading document render responses.
 These are verified current gaps, not approved conventions; the cited sources must be checked again
 before acting. An entry must be removed when its underlying gap is closed.
 
@@ -44,8 +44,22 @@ and other development dependencies execute in build or validation. It prints
 
 The vendor document lists 154 operations and omits pagination query parameters
 on many list endpoints plus schemas such as `Model_StaticCountryResponse`.
-Checked-in `src/resources` includes additional live operations. Evidence:
-`https://api.sevdesk.de/openapi.yaml` and `src/resources`.
+The checked-in raw layer also exposes routes outside the vendor path list.
+The vendor migration notes announce removal of `/Invoice/{invoiceId}/changeStatus`.
+`src/client/operations.ts` marks `updateStatus` deprecated while preserving its raw signature.
+Evidence includes [the vendor YAML](https://api.sevdesk.de/openapi.yaml), `src/resources`
+and `test/legacy-operations.test.ts`.
+
+## Cost centre contracts outside the current OpenAPI
+
+The vendor describes `costCentre` in invoice, credit-note and voucher prose, but omits
+standalone routes. Only some create and update schemas document the reference.
+`src/bundles/cost-centres.ts` follows the
+[CostCentre API reference](https://github.com/Pommespanzer/sevdesk-php-client/blob/master/docs/Api/CostCentreApi.md)
+for collection GET, form-encoded POST and PUT, and per-ID DELETE. `get(id)` resolves the
+collection through `src/lookup/lookup.ts`. No GET by ID or server-side name filter is assumed.
+`test/cost-centres.test.ts` and `test/builders.test.ts` cover local request and response behavior.
+Live availability and persistence of extra fields have not been verified.
 
 ## E-invoice fields are only partly in the official OpenAPI
 
@@ -81,8 +95,8 @@ Since 7 April 2026, sevdesk render, `changeParameter`, and `sendByWithRender` re
 full PDF and ignore `getAsPdf`. `pages` and `thumbs` are gone
 ([API News Q1 2026](https://tech.sevdesk.com/api_news/posts/2026_02_breaking_changes_q1_2026/)).
 The checked-in OpenAPI oneOf still documents both shapes, and raw types follow that document.
-Curated `invoices.render()` follows the live PDF response. Evidence: `src/types/openapi.ts` and
-`src/bundles/document-output.ts`.
+Curated `invoices.render()` and `creditNotes.sendByPrinting()` follow the PDF response.
+See `src/types/openapi.ts` and `src/bundles/document-output.ts`.
 
 ## Low-level VAT evidence lacks temporal enforcement
 

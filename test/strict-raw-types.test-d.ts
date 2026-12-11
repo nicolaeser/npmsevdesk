@@ -1,8 +1,12 @@
+import { expectTypeOf } from "vitest";
+import { expectRejectedCall } from "./type-assertions.js";
 import type { SevdeskClient } from "../src/client/sevdesk-client.js";
 import type { components, operations } from "../src/types/openapi.js";
 import type {
   RawBinaryUpload,
   RequestBodyFor,
+  RequestFor,
+  ResultFor,
   ResponseJsonFor,
   SuccessStatusFor
 } from "../src/types/operation.js";
@@ -21,15 +25,14 @@ type _InvoiceListSuccessStatus = Assert<Equal<SuccessStatusFor<operations["getIn
 
 declare const client: SevdeskClient;
 
-// @ts-expect-error getInvoiceById requires its path envelope.
-client.raw.invoice.getInvoiceById({});
-// @ts-expect-error Generated raw methods intentionally expose no caller-controlled generic.
-client.raw.invoice.getInvoiceById<never>({});
+expectRejectedCall(client.raw.invoice.getInvoiceById, {});
+type GetInvoice = operations["getInvoiceById"];
+expectTypeOf(client.raw.invoice.getInvoiceById).toEqualTypeOf<
+  (request: RequestFor<GetInvoice>) => Promise<ResultFor<GetInvoice>>
+>();
 
-// @ts-expect-error Factory writes cannot be called without their body.
-client.raw.invoice.createInvoiceByFactory();
-// @ts-expect-error Ordinary create operations cannot omit their body either.
-client.raw.contact.createContact();
+expectRejectedCall(client.raw.invoice.createInvoiceByFactory);
+expectRejectedCall(client.raw.contact.createContact);
 
 client.raw.voucher.voucherUploadFile({
   body: { file: new Blob(["voucher"]) }
@@ -41,28 +44,25 @@ client.raw.voucher.voucherUploadFile({
   body: { file: new ArrayBuffer(4) }
 });
 client.raw.voucher.voucherUploadFile({ body: new FormData() });
-// @ts-expect-error Raw multipart uploads accept binary data, not a local path string.
-client.raw.voucher.voucherUploadFile({ body: { file: "/tmp/voucher.pdf" } });
+expectRejectedCall(client.raw.voucher.voucherUploadFile, { body: { file: "/tmp/voucher.pdf" } });
 
 client.raw.invoice.invoiceRender({ path: { invoiceId: 1 } });
 client.raw.invoicePos.updateInvoicePos({
   path: { invoicePosId: 9 },
   body: { price: 25 }
 });
-// @ts-expect-error InvoicePos updates require the generated path envelope.
-client.raw.invoicePos.updateInvoicePos({ body: { price: 25 } });
+expectRejectedCall(client.raw.invoicePos.updateInvoicePos, { body: { price: 25 } });
 client.raw.checkAccount.createFileImportAccount({
   body: { name: "Import", importType: "CSV" }
 });
-// @ts-expect-error File-import accounts require both their name and import type.
-client.raw.checkAccount.createFileImportAccount({ body: { name: "Import" } });
-// @ts-expect-error Text-template creation requires template text.
-client.raw.textTemplate.addTextTemplate({ body: { name: "Greeting" } });
-// @ts-expect-error Text-template updates use the same required write fields.
-const incompleteTextTemplate: RequestBodyFor<operations["updateTextTemplate"]> = {
+expectRejectedCall(client.raw.checkAccount.createFileImportAccount, { body: { name: "Import" } });
+expectRejectedCall(client.raw.textTemplate.addTextTemplate, { body: { name: "Greeting" } });
+const incompleteTextTemplate = {
   name: "Greeting"
-};
-void incompleteTextTemplate;
+} as const;
+expectTypeOf(incompleteTextTemplate).not.toExtend<
+  RequestBodyFor<operations["updateTextTemplate"]>
+>();
 
 const binaryValues: readonly RawBinaryUpload[] = [new Blob(), new Uint8Array(), new ArrayBuffer(0)];
 void binaryValues;
@@ -132,8 +132,6 @@ async function assertPaginationInference(): Promise<void> {
   const item: InferredItem = { id: 1, label: "first" };
   const exact: { readonly id: 1; readonly label: "first" } = item;
   void exact;
-  // @ts-expect-error The item type is inferred from the page; it is not unknown.
-  const wrong: string = item;
-  void wrong;
+  expectTypeOf(item).not.toExtend<string>();
 }
 void assertPaginationInference;

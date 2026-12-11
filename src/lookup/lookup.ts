@@ -1,16 +1,23 @@
 import type { SevdeskClient } from "../client/sevdesk-client.js";
 import type { CuratedRequestOptions } from "../bundles/types.js";
-import type { SevdeskContact } from "../domain/models.js";
+import type { SevdeskContact, SevdeskCostCentre } from "../domain/models.js";
+import { normalizeNamed } from "../domain/normalizers.js";
 import { normalizeSevdeskId } from "../types/references.js";
 import type { components } from "../types/openapi.js";
 import { SevdeskConfigurationError, SevdeskResponseValidationError } from "../utils/errors.js";
 import { paginate, type PaginationRequest } from "../utils/pagination.js";
-import { SevdeskLookupAmbiguityError, SevdeskLookupNotFoundError } from "./errors.js";
+import {
+  SevdeskLookupAmbiguityError,
+  SevdeskLookupNotFoundError,
+  type SevdeskLookupResource
+} from "./errors.js";
 import type {
   CheckAccountLookupCriteria,
   CheckAccountLookupResult,
   ContactLookupCriteria,
   ContactLookupResult,
+  CostCentreLookupCriteria,
+  CostCentreLookupResult,
   LookupCheckAccount,
   LookupPageEvidence,
   LookupPart,
@@ -56,6 +63,19 @@ export class LookupModule {
     requestOptions?: CuratedRequestOptions
   ): Promise<CheckAccountLookupResult | undefined> {
     return this.resolveCheckAccount(criteria, true, requestOptions);
+  }
+  public async costCentre(
+    criteria: CostCentreLookupCriteria,
+    requestOptions?: CuratedRequestOptions
+  ): Promise<CostCentreLookupResult> {
+    const result = await this.resolveCostCentre(criteria, false, requestOptions);
+    return result as CostCentreLookupResult;
+  }
+  public async findCostCentre(
+    criteria: CostCentreLookupCriteria,
+    requestOptions?: CuratedRequestOptions
+  ): Promise<CostCentreLookupResult | undefined> {
+    return this.resolveCostCentre(criteria, true, requestOptions);
   }
   public async part(
     criteria: PartLookupCriteria,
@@ -126,6 +146,41 @@ export class LookupModule {
       normalize: normalizeCheckAccount
     });
   }
+  private resolveCostCentre(
+    criteria: CostCentreLookupCriteria,
+    optional: boolean,
+    requestOptions?: CuratedRequestOptions
+  ): Promise<CostCentreLookupResult | undefined> {
+    const values = lookupCriteriaRecord(criteria, "cost centre lookup");
+    const keys = ["id", "name", "number"].filter((key) => hasDefinedCriterion(values, key));
+    if (keys.length !== 1) {
+      throw new SevdeskConfigurationError("Cost centre lookup requires exactly one of id, name or number.");
+    }
+    let exact: CostCentreLookupCriteria;
+    if (keys[0] === "id") {
+      if (typeof values.id !== "number" && typeof values.id !== "string") {
+        throw new SevdeskConfigurationError("Invalid cost centre id.");
+      }
+      exact = { id: normalizeSevdeskId(values.id, "cost centre") };
+    } else if (keys[0] === "name") {
+      exact = { name: requireLookupString(values.name, "cost centre name") };
+    } else {
+      exact = { number: requireLookupString(values.number, "cost centre number") };
+    }
+    return resolveUnique({
+      resource: "CostCentre",
+      criteria: exact,
+      optional,
+      fetchPage: (page) => this.client.costCentres.list(page, requestOptions),
+      matches: (centre: SevdeskCostCentre) =>
+        exact.id !== undefined
+          ? centre.id === String(exact.id)
+          : exact.number !== undefined
+            ? centre.number === exact.number
+            : centre.name === exact.name,
+      normalize: (centre: SevdeskCostCentre) => centre
+    });
+  }
   private resolvePart(
     criteria: PartLookupCriteria,
     optional: boolean,
@@ -179,7 +234,7 @@ export class LookupModule {
 }
 
 interface ResolveUniqueInput<
-  TResource extends "Contact" | "CheckAccount" | "Part" | "StaticCountry",
+  TResource extends SevdeskLookupResource,
   TCriteria extends object,
   TWire,
   TData,
@@ -194,7 +249,7 @@ interface ResolveUniqueInput<
 }
 
 async function resolveUnique<
-  TResource extends "Contact" | "CheckAccount" | "Part" | "StaticCountry",
+  TResource extends SevdeskLookupResource,
   TCriteria extends object,
   TWire,
   TData,
@@ -322,22 +377,8 @@ function normalizeCheckAccount(account: CheckAccountWire): LookupCheckAccount {
 }
 
 function normalizePart(part: PartWire): LookupPart {
-  if (
-    typeof part.id !== "number" ||
-    !Number.isSafeInteger(part.id) ||
-    part.id <= 0 ||
-    (part.objectName !== undefined && part.objectName !== "Part")
-  ) {
-    throw new SevdeskResponseValidationError(
-      "sevdesk returned a matched part without a valid identity.",
-      { value: part }
-    );
-  }
-  return {
-    ...part,
-    id: part.id,
-    objectName: "Part"
-  };
+  const match = normalizeNamed(part, "Part", "part");
+  return { ...match, id: Number(match.id) };
 }
 
 function normalizeStaticCountry(country: StaticCountryWire): LookupStaticCountry {

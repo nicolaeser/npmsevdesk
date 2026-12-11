@@ -1,13 +1,17 @@
 import type { AxiosInstance } from "axios";
 import { CheckAccountsBundle } from "../bundles/check-accounts.js";
 import { ContactsBundle } from "../bundles/contacts.js";
+import { CostCentresBundle } from "../bundles/cost-centres.js";
 import { CreditNotesBundle } from "../bundles/credit-notes.js";
+import { DocumentsBundle } from "../bundles/documents.js";
 import { ExportsBundle } from "../bundles/exports.js";
 import { InvoicesBundle } from "../bundles/invoices.js";
 import { LayoutBundle } from "../bundles/layout.js";
+import { OrderPositionsBundle } from "../bundles/order-positions.js";
 import { OrdersBundle } from "../bundles/orders.js";
 import { PartsBundle } from "../bundles/parts.js";
 import { PaymentsBundle } from "../bundles/payments.js";
+import { PrivateTransactionRulesBundle } from "../bundles/private-transaction-rules.js";
 import { RemindersBundle } from "../bundles/reminders.js";
 import { ReportsBundle } from "../bundles/reports.js";
 import { SequencesBundle } from "../bundles/sequences.js";
@@ -32,7 +36,7 @@ import type { PrimaryData, SevdeskResult } from "../types/result.js";
 import type { ResolvedLogging } from "../utils/logging.js";
 import { createRawResources, type RawResources } from "../resources/registry.js";
 import { AxiosTransport } from "./axios-transport.js";
-import type { OperationId } from "./operation-catalog.js";
+import type { OperationId } from "./operations.js";
 
 export class SevdeskClient implements OperationExecutor {
   public readonly raw: RawResources;
@@ -50,6 +54,10 @@ export class SevdeskClient implements OperationExecutor {
   public readonly sequences: SequencesBundle;
   public readonly users: UsersBundle;
   public readonly checkAccounts: CheckAccountsBundle;
+  public readonly costCentres: CostCentresBundle;
+  public readonly documents: DocumentsBundle;
+  public readonly orderPositions: OrderPositionsBundle;
+  public readonly privateTransactionRules: PrivateTransactionRulesBundle;
   public readonly transactions: TransactionsBundle;
   public readonly exports: ExportsBundle;
   public readonly reports: ReportsBundle;
@@ -70,6 +78,10 @@ export class SevdeskClient implements OperationExecutor {
     readonly sequences: SequencesBundle;
     readonly users: UsersBundle;
     readonly checkAccounts: CheckAccountsBundle;
+    readonly costCentres: CostCentresBundle;
+    readonly documents: DocumentsBundle;
+    readonly orderPositions: OrderPositionsBundle;
+    readonly privateTransactionRules: PrivateTransactionRulesBundle;
     readonly transactions: TransactionsBundle;
     readonly exports: ExportsBundle;
     readonly reports: ReportsBundle;
@@ -94,6 +106,10 @@ export class SevdeskClient implements OperationExecutor {
     this.sequences = new SequencesBundle(this);
     this.users = new UsersBundle(this);
     this.checkAccounts = new CheckAccountsBundle(this);
+    this.costCentres = new CostCentresBundle(this);
+    this.documents = new DocumentsBundle(this);
+    this.orderPositions = new OrderPositionsBundle(this);
+    this.privateTransactionRules = new PrivateTransactionRulesBundle(this);
     this.transactions = new TransactionsBundle(this);
     this.exports = new ExportsBundle(this);
     this.reports = new ReportsBundle(this);
@@ -125,6 +141,10 @@ export class SevdeskClient implements OperationExecutor {
       sequences: this.sequences,
       users: this.users,
       checkAccounts: this.checkAccounts,
+      costCentres: this.costCentres,
+      documents: this.documents,
+      orderPositions: this.orderPositions,
+      privateTransactionRules: this.privateTransactionRules,
       transactions: this.transactions,
       exports: this.exports,
       reports: this.reports,

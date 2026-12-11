@@ -1,6 +1,6 @@
 # Tenant identifiers versus official type codes
 
-Load this when invoice numbers, customer numbers, document headings, number
+Load this when invoice, customer or cost centre numbers, document headings, number
 ranges, or values such as `RE` and `INV` are involved.
 
 ## Official type codes stay fixed
@@ -35,4 +35,8 @@ and CreditNote tag prose.
 Curated inputs accept official semantic keys or `rawEnumCode` for unknown type
 codes. They must not treat a tenant prefix as `invoiceType`. Reads preserve
 unknown type codes as `semantic.*.name: "UNKNOWN"`. Lookups match customer and
-part numbers exactly, with no assumed prefix.
+part numbers exactly, with no assumed prefix. `contacts.upsert` rejects the
+`"next"` sentinel in the match and create fields because `contacts.create` would
+allocate a different number. Cost centre numbers also remain exact strings
+including leading zeros, separate from the numeric ID passed to `refs.costCentre`.
+See `src/bundles/contact-upsert.ts` and `test/cost-centres.test.ts`.

@@ -110,7 +110,6 @@ export const SendType = {
   DOWNLOADED_PDF: "VPDF"
 } as const;
 
-// Not in the vendor OpenAPI; codes mirror the sevdesk web client's e-invoice reference selector.
 export const EInvoiceReferenceType = {
   CUSTOM: "CUSTOM",
   PROJECT: "BT-11",

@@ -16,8 +16,12 @@ import {
   type SevdeskReference
 } from "../types/references.js";
 import { SevdeskConfigurationError, SevdeskResponseValidationError } from "../utils/errors.js";
-import { validateUnixTimestamp } from "../utils/validation.js";
-import type { DateFilter, OperationRequest } from "./types.js";
+import {
+  validatePaginationLimit,
+  validatePaginationOffset,
+  validateUnixTimestamp
+} from "../utils/validation.js";
+import type { DateFilter, OperationRequest, PageOptions } from "./types.js";
 
 export function asRequest<TOperationId extends keyof operations>(
   value: OperationRequest<TOperationId>,
@@ -51,6 +55,18 @@ export function numericId(id: EntityId, label = "entity"): number {
   return normalizeSevdeskId(id, label);
 }
 
+export function requireMatchingResultId<
+  T extends { readonly data: { readonly id: string; readonly objectName: string } }
+>(result: T, expectedId: number): T {
+  if (result.data.id !== String(expectedId)) {
+    throw new SevdeskResponseValidationError(
+      `sevdesk returned a different ${result.data.objectName} than requested.`,
+      { value: result.data }
+    );
+  }
+  return result;
+}
+
 export function wireReference<TName extends SevdeskObjectName>(
   reference: SevdeskReference<TName>,
   label = reference.objectName
@@ -61,12 +77,23 @@ export function wireReference<TName extends SevdeskObjectName>(
   };
 }
 
+export function costCentreFields(costCentre?: SevdeskReference<"CostCentre">) {
+  if (costCentre === undefined) return {};
+  if (costCentre?.objectName !== "CostCentre") {
+    throw new SevdeskConfigurationError("Expected a CostCentre reference.");
+  }
+  return { costCentre: wireReference(costCentre) };
+}
+
 export function wireStringReference<TName extends SevdeskObjectName>(
   reference: SevdeskReference<TName>,
-  label = reference.objectName
+  expected?: TName
 ): { id: string; objectName: TName } {
+  if (expected !== undefined && reference?.objectName !== expected) {
+    throw new SevdeskConfigurationError(`Expected a ${expected} reference.`);
+  }
   return {
-    id: String(numericId(reference.id, label)),
+    id: String(numericId(reference.id, reference.objectName)),
     objectName: reference.objectName
   };
 }
@@ -141,6 +168,26 @@ export function stringEnumCode<
 export function dateFilter(value: DateFilter | undefined): number | undefined {
   if (value === undefined) return undefined;
   return validateUnixTimestamp(value, "date filter");
+}
+
+export function pageQuery(
+  options: Pick<PageOptions, "limit" | "offset" | "countAll">,
+  label: string
+): { limit?: number; offset?: number; countAll?: boolean } {
+  return {
+    ...(options.limit === undefined ? {} : { limit: validatePaginationLimit(options.limit, label) }),
+    ...(options.offset === undefined
+      ? {}
+      : { offset: validatePaginationOffset(options.offset, label) }),
+    ...(options.countAll === undefined ? {} : { countAll: options.countAll })
+  };
+}
+
+export function pageQueryWithEmbed<T extends string>(options: PageOptions<T>, label: string) {
+  return {
+    ...pageQuery(options, label),
+    ...(options.embed?.length ? { embed: [...options.embed] } : {})
+  };
 }
 
 export function compactQuery(

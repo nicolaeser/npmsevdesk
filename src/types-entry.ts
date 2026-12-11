@@ -95,6 +95,37 @@ export type {
 } from "./taxes/rates/index.js";
 export type { CalculateTaxedPriceInput, PriceBasis, TaxedPrice } from "./taxes/pricing.js";
 export type { VatIdFormatResult } from "./taxes/vat-id.js";
+export type {
+  ContactCustomFieldSearch,
+  ContactTabCounts,
+  CreatedAccountingContact
+} from "./bundles/contacts.js";
+export type {
+  ContactAccountingInput,
+  ContactAccountingListOptions,
+  ContactAccountingRemoveResult,
+  ContactAccountingUpdateInput,
+  ContactAccountingUpdateResult,
+  ContactAddressListOptions,
+  ContactCommunicationWayListOptions,
+  ContactCustomFieldListOptions,
+  ContactPlaceholderListResult,
+  ContactPlaceholderOptions,
+  SevdeskCommunicationWay,
+  SevdeskContactAddress,
+  SevdeskContactCustomField
+} from "./bundles/contact-children.js";
+export type * from "./bundles/contact-settings.js";
+export type * from "./bundles/cost-centres.js";
+export type { CostCentreLookupCriteria, CostCentreLookupResult } from "./lookup/types.js";
+export type { CreditNoteDeleteResult } from "./bundles/credit-notes.js";
+export type { CreditNotePrintData, CreditNotePrintResult } from "./bundles/document-output.js";
+export type * from "./bundles/documents.js";
+export type { LegacyDatevCsvInput } from "./bundles/exports.js";
+export type { InvoicePartiallyPaidResult } from "./bundles/invoices.js";
+export type * from "./bundles/order-positions.js";
+export type * from "./bundles/positions.js";
+export type * from "./bundles/private-transaction-rules.js";
 export type { CuratedRequestOptions } from "./bundles/types.js";
 export type { SevdeskTimestamp } from "./utils/date.js";
 export type { SevdeskDiagnosticOptions, SevdeskRequestContext } from "./utils/errors.js";

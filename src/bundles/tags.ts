@@ -15,11 +15,11 @@ import type {
 } from "../domain/results.js";
 import type { SevdeskIdInput, SevdeskObjectName, SevdeskReference } from "../types/references.js";
 import { SevdeskConfigurationError } from "../utils/errors.js";
-import { validatePaginationLimit, validatePaginationOffset } from "../utils/validation.js";
 import {
   asRequest,
   forwardCompatibleBody,
   forwardCompatibleRequest,
+  pageQuery,
   numericId,
   wireReference
 } from "./internal.js";
@@ -146,17 +146,4 @@ export class TagsBundle {
     );
     return workflowActionReceipt("deleteTag", result);
   }
-}
-
-function pageQuery(
-  options: { readonly limit?: number; readonly offset?: number; readonly countAll?: boolean },
-  label: string
-): { limit?: number; offset?: number; countAll?: boolean } {
-  return {
-    ...(options.limit === undefined ? {} : { limit: validatePaginationLimit(options.limit, label) }),
-    ...(options.offset === undefined
-      ? {}
-      : { offset: validatePaginationOffset(options.offset, label) }),
-    ...(options.countAll === undefined ? {} : { countAll: options.countAll })
-  };
 }

@@ -1,6 +1,5 @@
 import type { SevdeskClient } from "../client/sevdesk-client.js";
 import type { SevdeskContact } from "../domain/models.js";
-import { mapContactResult } from "../domain/result-mappers.js";
 import type { ContactListResult } from "../domain/results.js";
 import {
   ContactCategory,
@@ -16,7 +15,6 @@ import { validateFinitePayload } from "../utils/validation.js";
 import { assertContactKindMatches } from "./contact-kind.js";
 import type { ContactsBundle } from "./contacts.js";
 import {
-  asRequest,
   forwardCompatibleBody,
   forwardCompatibleRequest,
   numericEnumCode,
@@ -307,17 +305,7 @@ export class ContactUpsertModule {
     }
     try {
       const hydrated = await context.step("hydrate contact", "getContactById", () =>
-        this.client.raw.contact
-          .getContactById(
-            asRequest<"getContactById">(
-              {
-                path: { contactId },
-                extraQuery: { embed: ["category", "parent"] }
-              },
-              requestOptions
-            )
-          )
-          .then(mapContactResult)
+        this.contacts.get(contactId, ["category", "parent"], requestOptions)
       );
       return context.result({
         action,
@@ -340,7 +328,7 @@ function validateUpsertInput(input: ContactUpsertInput, options: ContactUpsertOp
     );
   }
   const createCustomerNumber = input.create.contact.customerNumber;
-  if (createCustomerNumber === "next") {
+  if (input.match.customerNumber === "next" || createCustomerNumber === "next") {
     throw new SevdeskConfigurationError(
       'Contact upsert cannot use customerNumber: "next" because customer number is its identity.'
     );

@@ -7,11 +7,13 @@ import {
   mapInvoiceResult,
   mapSentInvoiceResult
 } from "../domain/result-mappers.js";
-import { normalizeInvoice, requireValue } from "../domain/normalizers.js";
+import { normalizeInvoice, normalizeNamed, requireSingle, requireValue } from "../domain/normalizers.js";
+import { requirePositionOwner } from "./positions.js";
 import type {
   CancelledInvoiceResult,
   CreatedInvoice,
   CreatedInvoiceResult,
+  DomainResult,
   InvoiceListResult,
   InvoicePositionListResult,
   InvoiceResult,
@@ -34,6 +36,7 @@ import {
   SevdeskResponseValidationError,
   SevdeskTimeoutError
 } from "../utils/errors.js";
+import { mapResultData } from "../utils/result.js";
 import {
   validateFiniteNumber,
   validatePaginationLimit,
@@ -93,15 +96,18 @@ import {
 } from "./invoice-finalization.js";
 import {
   asRequest,
+  costCentreFields,
   forwardCompatibleBody,
   forwardCompatibleRequest,
   numericId,
   requireEntityId,
+  requireMatchingResultId,
   stringEnumCode,
   wireReference
 } from "./internal.js";
 
 export interface InvoiceUpdateInput {
+  readonly costCentre?: SevdeskReference<"CostCentre">;
   readonly header?: string;
   readonly headText?: string | null;
   readonly footText?: string | null;
@@ -183,6 +189,7 @@ export type InvoiceUpdateWorkflowResult = WorkflowResult<
 >;
 
 export type InvoiceDeleteResult = WorkflowActionReceipt<"deleteInvoiceById">;
+export type InvoicePartiallyPaidResult = DomainResult<"getIsInvoicePartiallyPaid", boolean>;
 
 export type InvoiceEnshrineResult = OperationResult<"invoiceEnshrine">;
 
@@ -404,16 +411,34 @@ export class InvoicesBundle {
     embed: readonly InvoiceEmbedInput[] = [],
     requestOptions?: CuratedRequestOptions
   ): Promise<InvoiceResult> {
+    const id = numericId(invoiceId, "invoice");
     const result = await this.client.raw.invoice.getInvoiceById(
       asRequest<"getInvoiceById">(
         {
-          path: { invoiceId: numericId(invoiceId, "invoice") },
+          path: { invoiceId: id },
           ...(embed.length ? { extraQuery: { embed } } : {})
         },
         requestOptions
       )
     );
-    return mapInvoiceResult(result);
+    return requireMatchingResultId(mapInvoiceResult(result), id);
+  }
+  public async isPartiallyPaid(
+    invoiceId: SevdeskIdInput,
+    requestOptions?: CuratedRequestOptions
+  ): Promise<InvoicePartiallyPaidResult> {
+    const result = await this.client.raw.invoice.getIsInvoicePartiallyPaid(
+      asRequest<"getIsInvoicePartiallyPaid">(
+        { path: { invoiceId: numericId(invoiceId, "invoice") } },
+        requestOptions
+      )
+    );
+    if (typeof result.data !== "boolean") {
+      throw new SevdeskResponseValidationError("Expected a boolean partial payment indicator.", {
+        value: result.data
+      });
+    }
+    return mapResultData(result, result.data);
   }
   public async update(
     invoiceId: SevdeskIdInput,
@@ -499,7 +524,7 @@ export class InvoicesBundle {
         )
       );
       const position = requireSingleInvoicePosition(current.data, id);
-      const invoiceId = requirePositionInvoiceId(position);
+      const invoiceId = requirePositionOwner(position.invoice, "Invoice");
       const invoice = await context.step("load invoice before position update", "getInvoiceById", () =>
         this.get(invoiceId, [], requestOptions)
       );
@@ -528,11 +553,9 @@ export class InvoicesBundle {
           asRequest<"getInvoicePos">({ query: { id } }, requestOptions)
         )
       );
-      return context.result({
-        before,
-        receipt,
-        position: requireSingleInvoicePosition(reloaded.data, id)
-      });
+      const position = requireSingleInvoicePosition(reloaded.data, id);
+      requirePositionOwner(position.invoice, "Invoice", Number(before.id));
+      return context.result({ before, receipt, position });
     } catch (error) {
       throw context.error(error, { partial });
     }
@@ -1245,35 +1268,18 @@ function buildInvoicePositionUpdatePayload(
 }
 
 function requireSingleInvoicePosition(
-  value: unknown,
+  value: OperationData<"getInvoicePos"> | SevdeskInvoicePosition,
   positionId: number
 ): SevdeskInvoicePosition {
-  const collection = Array.isArray(value) ? value : value === undefined || value === null ? [] : [value];
-  if (collection.length !== 1 || collection[0] === undefined) {
-    throw new SevdeskResponseValidationError(
-      `sevdesk returned ${collection.length} invoice positions where exactly one was expected.`,
-      { value }
-    );
-  }
-  const position = collection[0] as SevdeskInvoicePosition;
-  if (position.id !== undefined && numericId(position.id, "invoice position response") !== positionId) {
+  const item = Array.isArray(value) ? requireSingle(value, "invoice position") : value;
+  const position = normalizeNamed(item, "InvoicePos", "invoice position");
+  if (position.id !== String(positionId)) {
     throw new SevdeskResponseValidationError(
       "sevdesk returned a different invoice position than requested.",
       { value: position }
     );
   }
   return position;
-}
-
-function requirePositionInvoiceId(position: SevdeskInvoicePosition): number {
-  const invoice = position.invoice;
-  if (invoice === undefined || invoice === null) {
-    throw new SevdeskResponseValidationError(
-      "sevdesk returned an invoice position without a parent invoice.",
-      { value: position }
-    );
-  }
-  return numericId(invoice.id, "invoice position invoice");
 }
 
 function buildInvoiceUpdatePayload(
@@ -1340,6 +1346,7 @@ function buildInvoiceUpdatePayload(
     ...(input.deliveryDateUntil === undefined
       ? {}
       : { deliveryDateUntil: input.deliveryDateUntil }),
+    ...costCentreFields(input.costCentre),
     ...(input.currency === undefined ? {} : { currency: input.currency }),
     ...(input.customerInternalNote === undefined
       ? {}

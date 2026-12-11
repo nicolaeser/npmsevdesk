@@ -16,22 +16,31 @@ import type {
   VoucherListResult,
   VoucherResult
 } from "../domain/results.js";
-import { requireValue } from "../domain/normalizers.js";
+import { normalizeNamed, requireCollection, requireValue } from "../domain/normalizers.js";
 import { VoucherStatus } from "../enums/domain-enums.js";
 import type { SevdeskVoucher } from "../domain/models.js";
 import type { SevdeskIdInput, SevdeskReference } from "../types/references.js";
 import { SevdeskConfigurationError, SevdeskResponseValidationError } from "../utils/errors.js";
+import { mapPaginatedResultData } from "../utils/result.js";
 import { validateSevdeskDateString } from "../utils/validation.js";
 import type { components } from "../types/openapi.js";
 import { buildVoucherBookingPayload, buildVoucherPayload } from "./builders.js";
 import type { VoucherEmbedInput } from "./embed.js";
 import { voucherListQuery } from "./filters.js";
 import {
+  requirePositionOwner,
+  type VoucherPositionListOptions,
+  type VoucherPositionListResult
+} from "./positions.js";
+import {
   asRequest,
+  costCentreFields,
   forwardCompatibleBody,
   forwardCompatibleRequest,
   numericId,
+  pageQueryWithEmbed,
   requireEntityId,
+  requireMatchingResultId,
   wireReference
 } from "./internal.js";
 import type {
@@ -49,6 +58,7 @@ import type {
 } from "./types.js";
 
 export interface VoucherUpdateFields {
+  readonly costCentre?: SevdeskReference<"CostCentre">;
   readonly voucherDate?: string | null;
   readonly supplierName?: string | null;
   readonly description?: string | null;
@@ -151,21 +161,48 @@ export class VouchersBundle {
     );
     return mapVoucherListResult(result);
   }
+  public async listPositions(
+    voucherId?: SevdeskIdInput,
+    options: VoucherPositionListOptions = {},
+    requestOptions?: CuratedRequestOptions
+  ): Promise<VoucherPositionListResult> {
+    const id = voucherId === undefined ? undefined : numericId(voucherId, "voucher");
+    const result = await this.client.raw.voucherPos.getVoucherPositions(
+      asRequest<"getVoucherPositions">(
+        {
+          ...(id === undefined
+            ? {}
+            : { query: { "voucher[id]": id, "voucher[objectName]": "Voucher" } }),
+          extraQuery: pageQueryWithEmbed(options, "voucher positions")
+        },
+        requestOptions
+      )
+    );
+    return mapPaginatedResultData(
+      result,
+      requireCollection(result.data, "voucher position").map((row) => {
+        const position = normalizeNamed(row, "VoucherPos", "voucher position");
+        requirePositionOwner(position.voucher, "Voucher", id);
+        return position;
+      })
+    );
+  }
   public async get(
     voucherId: SevdeskIdInput,
     embed: readonly VoucherEmbedInput[] = [],
     requestOptions?: CuratedRequestOptions
   ): Promise<VoucherResult> {
+    const id = numericId(voucherId, "voucher");
     const result = await this.client.raw.voucher.getVoucherById(
       asRequest<"getVoucherById">(
         {
-          path: { voucherId: numericId(voucherId, "voucher") },
+          path: { voucherId: id },
           ...(embed.length ? { extraQuery: { embed } } : {})
         },
         requestOptions
       )
     );
-    return mapVoucherResult(result);
+    return requireMatchingResultId(mapVoucherResult(result), id);
   }
   public async update(
     voucherId: SevdeskIdInput,
@@ -559,6 +596,7 @@ function buildVoucherUpdatePayload(
     ...(input.supplierName === undefined ? {} : { supplierName: input.supplierName }),
     ...(input.description === undefined ? {} : { description: input.description }),
     ...(input.payDate === undefined ? {} : { payDate: input.payDate }),
+    ...costCentreFields(input.costCentre),
     ...(input.currency === undefined ? {} : { currency: input.currency }),
     ...(input.supplier === undefined
       ? {}

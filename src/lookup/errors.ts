@@ -3,7 +3,7 @@ import { SevdeskError } from "../utils/errors.js";
 import { redact } from "../utils/redact.js";
 import type { LookupPageEvidence } from "./types.js";
 
-export type SevdeskLookupResource = "Contact" | "CheckAccount" | "Part" | "StaticCountry";
+export type SevdeskLookupResource = "Contact" | "CheckAccount" | "CostCentre" | "Part" | "StaticCountry";
 
 export abstract class SevdeskLookupError<
   TCriteria extends object = Readonly<Record<string, string>>,

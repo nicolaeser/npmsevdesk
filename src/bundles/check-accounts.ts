@@ -18,15 +18,12 @@ import type {
 import type { SevdeskIdInput } from "../types/references.js";
 import { formatSevdeskDate } from "../utils/date.js";
 import { SevdeskConfigurationError } from "../utils/errors.js";
-import {
-  validatePaginationLimit,
-  validatePaginationOffset,
-  validateSevdeskDateString
-} from "../utils/validation.js";
+import { validateSevdeskDateString } from "../utils/validation.js";
 import {
   asRequest,
   forwardCompatibleBody,
   forwardCompatibleRequest,
+  pageQuery,
   numericId
 } from "./internal.js";
 import type { CuratedRequestOptions, RequireAtLeastOne, WorkflowActionReceipt } from "./types.js";
@@ -189,19 +186,6 @@ export class CheckAccountsBundle {
     );
     return mapCheckAccountBalanceResult(result);
   }
-}
-
-function pageQuery(
-  options: { readonly limit?: number; readonly offset?: number; readonly countAll?: boolean },
-  label: string
-): { limit?: number; offset?: number; countAll?: boolean } {
-  return {
-    ...(options.limit === undefined ? {} : { limit: validatePaginationLimit(options.limit, label) }),
-    ...(options.offset === undefined
-      ? {}
-      : { offset: validatePaginationOffset(options.offset, label) }),
-    ...(options.countAll === undefined ? {} : { countAll: options.countAll })
-  };
 }
 
 function requiredName(value: string, label: string): string {

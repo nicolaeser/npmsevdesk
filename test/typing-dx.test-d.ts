@@ -1,3 +1,5 @@
+import { expectTypeOf } from "vitest";
+import { expectRejectedCall } from "./type-assertions.js";
 import { buildDeliveryPayload, buildInvoicePayload } from "../src/bundles/builders.js";
 import type { InvoiceTypeInput } from "../src/enums/domain-enums.js";
 import {
@@ -29,12 +31,9 @@ const compatibleReference: SevdeskReference<"Contact"> = {
 };
 void compatibleReference;
 
-// @ts-expect-error arbitrary numbers have not passed the SevdeskId constructor
-const unsafeId: SevdeskId = 42;
-void unsafeId;
+expectTypeOf<42>().not.toExtend<SevdeskId>();
 
-// @ts-expect-error non-numeric strings are rejected before runtime
-refs.contact("abc");
+expectRejectedCall(refs.contact, "abc");
 
 const contactEmbed: ContactEmbedInput = "parent.category";
 const futureContactEmbed: ContactEmbedInput = rawEmbed("future.contactRelation");
@@ -45,9 +44,7 @@ void futureContactEmbed;
 void invoiceEmbed;
 void positionEmbed;
 
-// @ts-expect-error unknown paths require rawEmbed() so they are reviewable
-const accidentalEmbed: ContactEmbedInput = "future.contactRelation";
-void accidentalEmbed;
+expectTypeOf<"future.contactRelation">().not.toExtend<ContactEmbedInput>();
 
 const typedListEmbed: ContactListOptions = { embed: ["parent.category"] };
 const escapedListEmbed: ContactListOptions = {
@@ -56,9 +53,8 @@ const escapedListEmbed: ContactListOptions = {
 void typedListEmbed;
 void escapedListEmbed;
 
-// @ts-expect-error list options also require the explicit raw escape
-const accidentalListEmbed: ContactListOptions = { embed: ["future.contactRelation"] };
-void accidentalListEmbed;
+const accidentalListEmbed = { embed: ["future.contactRelation"] } as const;
+expectTypeOf(accidentalListEmbed).not.toExtend<ContactListOptions>();
 
 declare const contactPayload: ContactCreatePayload;
 const contactFactoryPayload: ContactFactoryPayload = contactPayload;
@@ -90,9 +86,7 @@ const tenantCustomerNumber: string = "CUST-42";
 void tenantInvoiceNumber;
 void tenantCustomerNumber;
 
-// @ts-expect-error tenant number prefixes are not invoiceType document classes
-const invoiceTypeFromPrefix: InvoiceTypeInput = "INV";
-void invoiceTypeFromPrefix;
+expectTypeOf<"INV">().not.toExtend<InvoiceTypeInput>();
 const mandatoryOffset: number = listResult.pagination.offset;
 void mandatoryPagination;
 void mandatoryOffset;

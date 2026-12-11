@@ -90,6 +90,16 @@ export interface DatevExportInput {
   readonly includeDocumentXml?: boolean;
 }
 
+export interface LegacyDatevCsvInput {
+  readonly startDate: SevdeskTimestamp;
+  readonly endDate: SevdeskTimestamp;
+  readonly scope: string;
+  readonly download?: boolean;
+  readonly includeUnpaid?: boolean;
+  readonly includeEnshrined?: boolean;
+  readonly confirmEnshrineDocuments?: true;
+}
+
 export interface ExportConfigInput {
   readonly accountantNumber: number;
   readonly accountantClientNumber: number;
@@ -202,6 +212,31 @@ export class ExportsBundle {
           },
           requestOptions
         )
+      )
+    );
+  }
+  public async legacyDatevCsv(input: LegacyDatevCsvInput, requestOptions?: CuratedRequestOptions) {
+    const startDate = toUnixTimestamp(input.startDate);
+    const endDate = toUnixTimestamp(input.endDate);
+    if (endDate < startDate) {
+      throw new SevdeskConfigurationError("DATEV endDate must not precede startDate.");
+    }
+    return this.client.raw.export.exportDatevDepricated(
+      asRequest<"exportDatevDepricated">(
+        {
+          query: {
+            startDate,
+            endDate,
+            scope: requiredScope(input.scope),
+            ...(input.download === undefined ? {} : { Download: input.download }),
+            ...(input.includeUnpaid === undefined ? {} : { withUnpaidDocuments: input.includeUnpaid }),
+            ...(input.includeEnshrined === undefined
+              ? {}
+              : { withEnshrinedDocuments: input.includeEnshrined }),
+            enshrine: input.confirmEnshrineDocuments === true
+          }
+        },
+        workflowWriteOptions(requestOptions)
       )
     );
   }

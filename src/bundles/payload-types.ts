@@ -25,6 +25,7 @@ export type InvoiceFactoryPayload = Replace<
         taxType?: string;
         deliveryAddressCountry?: { id: number; objectName: "StaticCountry" };
         einvoiceReference?: string;
+        costCentre?: { id: number; objectName: "CostCentre" };
         propertyEInvoiceMail?: string | null;
       }
     >;
@@ -74,6 +75,7 @@ export type CreditNoteFactoryPayload = Replace<
         refSrcInvoice?: number;
         refSrcVoucher?: number;
         propertyIsEInvoice?: boolean | null;
+        costCentre?: { id: number; objectName: "CostCentre" };
         propertyEInvoiceMail?: string | null;
       }
     >;

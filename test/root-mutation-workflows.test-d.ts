@@ -1,3 +1,4 @@
+import { expectTypeOf } from "vitest";
 import type { SevdeskClient } from "../src/client/sevdesk-client.js";
 import type {
   ContactDeleteResult,
@@ -18,12 +19,10 @@ async function rootMutationResultTypes(client: SevdeskClient): Promise<void> {
   const invoiceWrite: "updateInvoiceById" = invoice.data.receipt.operationId;
   const invoiceStep: InvoiceUpdateWorkflowResult["steps"][number]["operationId"] = "getInvoiceById";
   void [invoiceId, invoiceWrite, invoiceStep];
-  // @ts-expect-error workflow updates expose their final resource under `data.invoice`.
-  invoice.data.header;
-  // @ts-expect-error unrelated invoice operations are excluded from update evidence.
-  const unrelatedInvoiceStep: InvoiceUpdateWorkflowResult["steps"][number]["operationId"] =
-    "createInvoiceByFactory";
-  void unrelatedInvoiceStep;
+  expectTypeOf(invoice.data).not.toHaveProperty("header");
+  expectTypeOf<"createInvoiceByFactory">().not.toExtend<
+    InvoiceUpdateWorkflowResult["steps"][number]["operationId"]
+  >();
   const order: OrderUpdateWorkflowResult = await client.orders.update(9, { header: "Updated" });
   const orderId: string = order.data.order.id;
   const orderWrite: "updateOrder" = order.data.receipt.operationId;

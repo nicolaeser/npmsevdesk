@@ -1,3 +1,4 @@
+import { expectTypeOf } from "vitest";
 import {
   BookingType,
   CommunicationWayKeyName,
@@ -155,8 +156,7 @@ const invoiceFromOrderType: InvoiceFromOrderInput["partialType"] =
 const invoiceFromOrderTypeName: InvoiceFromOrderInput["partialType"] = "final";
 const focusedInvoiceFromOrderType: InvoiceFromOrderInput["partialType"] =
   FocusedInvoiceFromOrderPartialType.PARTIAL;
-// @ts-expect-error RE means FINAL for this endpoint; use the endpoint-specific enum/key.
-const invalidInvoiceFromOrderType: InvoiceFromOrderInput["partialType"] = "normal";
+expectTypeOf<"normal">().not.toExtend<InvoiceFromOrderInput["partialType"]>();
 const bookingType: BookingInput["type"] = BookingType.FULL_PAYMENT;
 const deliverySendType: MarkSentDelivery["sendType"] = SendType.POSTAL;
 
@@ -239,7 +239,6 @@ void [
   invoiceFromOrderType,
   invoiceFromOrderTypeName,
   focusedInvoiceFromOrderType,
-  invalidInvoiceFromOrderType,
   bookingType,
   deliverySendType,
   contact,

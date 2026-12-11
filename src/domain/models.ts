@@ -32,6 +32,14 @@ type WithNormalizedStatus<
   TStatus extends { readonly status: string; readonly statusCode: number }
 > = Omit<T, "status"> & TStatus;
 
+export interface SevdeskCostCentre {
+  readonly id: string;
+  readonly objectName: "CostCentre";
+  readonly number?: string | null;
+  readonly name?: string | null;
+  readonly color?: string | null;
+}
+
 type ContactWire = components["schemas"]["Model_ContactResponse"];
 type InvoiceWire = components["schemas"]["Model_InvoiceResponse"];
 type OrderWire = components["schemas"]["Model_OrderResponse"];
@@ -48,6 +56,7 @@ type InvoiceBoundaryWire = Omit<
   WithIdentity<InvoiceWire, "Invoice">,
   "invoiceDate" | "timeToPay" | "reminderDeadline"
 > & {
+  readonly costCentre?: SevdeskCostCentre;
   readonly invoiceDate?: string | number | null;
   readonly timeToPay?: string | number | null;
   readonly reminderDeadline?: string | number | null;
@@ -124,6 +133,7 @@ export type SevdeskOrder = Readonly<
 
 export type SevdeskVoucher = Readonly<
   WithNormalizedStatus<WithIdentity<VoucherWire, "Voucher">, VoucherNormalizedStatus> & {
+    readonly costCentre?: SevdeskCostCentre;
     readonly semantic: {
       readonly voucherType?: SemanticCode<typeof VoucherType>;
       readonly direction?: SemanticCode<typeof VoucherDirection>;
@@ -136,6 +146,7 @@ export type SevdeskVoucher = Readonly<
 export type SevdeskCreditNote = Readonly<
   WithNormalizedStatus<
     WithIdentity<CreditNoteWire, "CreditNote"> & {
+      readonly costCentre?: SevdeskCostCentre;
       readonly propertyIsEInvoice?: boolean | null;
       readonly propertyEInvoiceMail?: string | null;
     },

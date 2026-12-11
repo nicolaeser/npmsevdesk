@@ -223,6 +223,7 @@ export type InvoiceCreateInput = Omit<
   | "enshrined"
 > & {
   readonly invoiceDate: string;
+  readonly costCentre?: SevdeskReference<"CostCentre">;
   readonly contact: SevdeskReference<"Contact">;
   readonly contactPerson: SevdeskReference<"SevUser">;
   readonly addressCountry?: SevdeskReference<"StaticCountry">;
@@ -589,6 +590,7 @@ type CreditNoteCreateBase = Omit<
   | "sumDiscountsForeignCurrency"
 > & {
   readonly creditNoteDate: string;
+  readonly costCentre?: SevdeskReference<"CostCentre">;
   readonly contact: SevdeskReference<"Contact">;
   readonly contactPerson: SevdeskReference<"SevUser">;
   readonly addressCountry?: SevdeskReference<"StaticCountry"> | null;

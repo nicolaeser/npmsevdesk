@@ -1,9 +1,15 @@
 import type { SevdeskClient } from "../client/sevdesk-client.js";
 import type { SevdeskContact } from "../domain/models.js";
 import { mapContactListResult, mapContactResult } from "../domain/result-mappers.js";
-import { requireValue } from "../domain/normalizers.js";
-import type { ContactListResult, ContactResult, NextCustomerNumberResult } from "../domain/results.js";
-import { mapResultData } from "../utils/result.js";
+import { normalizeContact, requireCollection, requireValue } from "../domain/normalizers.js";
+import type {
+  ContactListResult,
+  ContactResult,
+  DomainResult,
+  NextCustomerNumberResult,
+  PaginatedDomainResult
+} from "../domain/results.js";
+import { mapPaginatedResultData, mapResultData } from "../utils/result.js";
 import {
   CommunicationWayKeyName,
   CommunicationWayType,
@@ -19,6 +25,7 @@ import {
 import { validateFinitePayload } from "../utils/validation.js";
 import { buildContactPayload } from "./builders.js";
 import { assertContactKindMatches } from "./contact-kind.js";
+import { contactCount } from "./contact-queries.js";
 import type { ContactEmbedInput } from "./embed.js";
 import { contactListQuery } from "./filters.js";
 import {
@@ -28,8 +35,10 @@ import {
   numericId,
   omitServerManagedCreateFields,
   requireEntityId,
+  requireMatchingResultId,
   stringEnumCode,
-  wireReference
+  wireReference,
+  wireStringReference
 } from "./internal.js";
 import type {
   CompleteContactInput,
@@ -43,6 +52,7 @@ import type {
 } from "./types.js";
 import { workflowActionReceipt, workflowWriteOptions, type WorkflowContext } from "./workflow.js";
 import {
+  ContactAccountingModule,
   ContactAddressesModule,
   ContactCommunicationWaysModule,
   ContactCustomFieldsModule
@@ -58,6 +68,16 @@ import {
 } from "./contact-upsert.js";
 
 export type ContactUpdateInput = ContactMergeInput;
+
+export interface ContactCustomFieldSearch {
+  readonly value: string;
+  readonly customFieldName: string;
+  readonly setting?: SevdeskReference<"ContactCustomFieldSetting">;
+}
+
+export type ContactTabCounts = Readonly<
+  Partial<Record<keyof OperationData<"getContactTabsItemCountById">, number>>
+>;
 
 export type ContactUpdateWorkflowOperationId = "getContactById" | "updateContact";
 
@@ -159,11 +179,13 @@ export type CreateContactWorkflowResult<TInput, TOptions = object> = WorkflowRes
 
 export class ContactsBundle {
   private communicationWayKeys?: Map<string, SevdeskReference<"CommunicationWayKey">>;
+  public readonly accounting: ContactAccountingModule;
   public readonly addresses: ContactAddressesModule;
   public readonly communicationWays: ContactCommunicationWaysModule;
   public readonly customFields: ContactCustomFieldsModule;
   private readonly upserts: ContactUpsertModule;
   public constructor(private readonly client: SevdeskClient) {
+    this.accounting = new ContactAccountingModule(client);
     this.addresses = new ContactAddressesModule(client);
     this.communicationWays = new ContactCommunicationWaysModule(client);
     this.customFields = new ContactCustomFieldsModule(client);
@@ -202,21 +224,82 @@ export class ContactsBundle {
     );
     return mapContactListResult(result);
   }
+  public async listByCustomFieldValue(
+    input: ContactCustomFieldSearch,
+    requestOptions?: CuratedRequestOptions
+  ): Promise<PaginatedDomainResult<"findContactsByCustomFieldValue", readonly SevdeskContact[]>> {
+    if (
+      typeof input?.customFieldName !== "string" ||
+      !input.customFieldName.trim() ||
+      typeof input.value !== "string"
+    ) {
+      throw new SevdeskConfigurationError(
+        "A custom-field search requires a name and a string value."
+      );
+    }
+    const setting =
+      input.setting === undefined
+        ? undefined
+        : wireStringReference(input.setting, "ContactCustomFieldSetting");
+    const result = await this.client.raw.contact.findContactsByCustomFieldValue(
+      asRequest<"findContactsByCustomFieldValue">(
+        {
+          query: {
+            value: input.value,
+            customFieldName: input.customFieldName,
+            ...(setting === undefined
+              ? {}
+              : {
+                  "customFieldSetting[id]": setting.id,
+                  "customFieldSetting[objectName]": setting.objectName
+                })
+          }
+        },
+        requestOptions
+      )
+    );
+    return mapPaginatedResultData(
+      result,
+      requireCollection(result.data, "contact").map(normalizeContact)
+    );
+  }
+  public async getTabCounts(
+    contactId: SevdeskIdInput,
+    requestOptions?: CuratedRequestOptions
+  ): Promise<DomainResult<"getContactTabsItemCountById", ContactTabCounts>> {
+    const result = await this.client.raw.contact.getContactTabsItemCountById(
+      asRequest<"getContactTabsItemCountById">(
+        { path: { contactId: numericId(contactId, "contact") } },
+        requestOptions
+      )
+    );
+    const counts = result.data;
+    if (!counts || typeof counts !== "object" || Array.isArray(counts)) {
+      throw new SevdeskResponseValidationError("sevdesk returned invalid contact tab counts.", {
+        value: counts
+      });
+    }
+    const data = Object.fromEntries(
+      Object.entries(counts).map(([name, value]) => [name, contactCount(value, name)])
+    );
+    return mapResultData(result, data);
+  }
   public async get(
     contactId: SevdeskIdInput,
     embed: readonly ContactEmbedInput[] = [],
     requestOptions?: CuratedRequestOptions
   ): Promise<ContactResult> {
+    const id = numericId(contactId, "contact");
     const result = await this.client.raw.contact.getContactById(
       asRequest<"getContactById">(
         {
-          path: { contactId: numericId(contactId, "contact") },
+          path: { contactId: id },
           ...(embed.length ? { extraQuery: { embed } } : {})
         },
         requestOptions
       )
     );
-    return mapContactResult(result);
+    return requireMatchingResultId(mapContactResult(result), id);
   }
   public async update(
     contactId: SevdeskIdInput,

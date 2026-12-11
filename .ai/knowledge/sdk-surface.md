@@ -6,13 +6,33 @@ Load this when adopting the package or choosing between curated, lookup, tax, an
 
 - `createSevdeskClient({ apiToken })` is transport-only. Status and enum maps are not constructor
   configuration.
-- Curated modules: `contacts`, `invoices`, `orders`, `creditNotes`, `vouchers`, `payments`,
-  `reminders`, `layout`, `parts`, `sequences`, `users`, `checkAccounts`, `transactions`,
-  `exports`, `reports`, `tags`, `textTemplates`. The same instances are also on
-  `client.bundles`.
+- `src/client/sevdesk-client.ts` registers the curated modules directly and under
+  `client.bundles`. Both surfaces share instances. Public bundle exports live in
+  `src/bundles/index.ts`.
 - `client.lookup` resolves exact contact customer numbers, check-account IBAN/names, part
-  numbers/names, and countries. Ambiguity fails; `find*` only makes zero matches optional.
-  Customer and part numbers are tenant strings with no assumed prefix.
+  numbers/names, countries and cost centres. Only `find*` allows zero matches. Duplicates
+  always fail. `lookup.part` normalizes numeric string IDs to safe integers and preserves the
+  original page evidence. See `src/lookup/lookup.ts` and `test/lookup.test.ts`.
+- `client.costCentres` manages master data. Use `get(id)` or `lookup.costCentre` with exactly
+  one of `id`, `number` or `name`. Both return lookup results with all pages. Use
+  `refs.costCentre(id)` for invoice, credit-note and voucher list filters, Factory payloads
+  and draft changes. See `examples/15-cost-centres.ts` and the
+  [wire contract limitations](known-limitations.md).
+- Contact lists, field settings and bookkeeping details are nested under
+  `contacts.addresses`, `communicationWays`, `customFields.settings` and `accounting`.
+  `contacts.listByCustomFieldValue` can match multiple contacts. Address and custom field
+  lists are tenant-wide even when they embed a contact. Changes to debtor and creditor
+  numbers can affect DATEV exports. See `examples/16-contact-api.ts`.
+- `orders.listPositions`, `listDiscounts` and `listRelatedObjects` use the order ID.
+  With `includeItself`, related objects can include the order itself. `orderPositions`
+  manages individual positions and accepts an optional order filter on `list`.
+  `creditNotes.listPositions` and `vouchers.listPositions` allow an optional parent ID.
+  The credit note filter sends `creditNote[objectName]=creditNote`, while the response
+  reference uses `CreditNote`. See `examples/17-positions.ts` and `test/positions-api.test.ts`.
+- `documents.list` supports a contact filter. `privateTransactionRules` exposes list,
+  create and confirmed deletion. Each supplied field must match a case-sensitive substring
+  of the imported transaction. See the vendor OpenAPI `PrivateTransactionRule` description
+  and `examples/18-documents-and-rules.ts`.
 - Official type codes such as `InvoiceType.NORMAL` (`"RE"`) are document classes.
   Tenant invoice numbers and headings can be `INV-…` without changing that code.
   See [tenant identifiers](tenant-identifiers.md).
@@ -43,8 +63,10 @@ a workflow name only for multi-request choreography. Canonical compounds include
 Removed prerelease aliases such as `createFullContact`, `createAndFinaliseInvoice`, `bookInvoice`,
 `uploadFile`, `preflight`, and `createReminder` must not be reintroduced.
 
-`exportDatevDepricated` is raw-only. `reports.creditNotes` is not generated. Credit-note and
-voucher curated updates are draft-only workflows matching `invoices.update`.
+`exports.legacyDatevCsv` wraps the deprecated `exportDatevDepricated` for existing integrations.
+Prefer `exports.datevCsv`. The catalog in `src/client/operations.ts` flags the retired invoice
+`updateStatus` path. Use the specific delivery, booking or reset operation. There is no
+`reports.creditNotes` endpoint.
 
 ## Document output
 
@@ -52,7 +74,11 @@ voucher curated updates are draft-only workflows matching `invoices.update`.
 `data.pdf` with `data.kind: "pdf"`. Curated calls do not send `getAsPdf` and do not expose page
 images. Layout updates also omit `getAsPdf`. Raw render types still follow the checked-in OpenAPI
 oneOf; see [known limitations](known-limitations.md). `invoices.getPdf()` remains the separate
-download endpoint.
+download endpoint. `creditNotes.sendByPrinting` changes the send state and returns a PDF.
+It sends `PRN` to `sendByWithRender`. The print code for `markAsSent` is `VPR`.
+Use `creditNotes.getPdf()` for a download without a send-state change.
+`invoices.isPartiallyPaid` returns `false` for both unpaid and fully paid invoices.
+See `examples/19-document-actions.ts` and `test/credit-invoice-actions.test.ts`.
 
 ## Results
 

@@ -66,8 +66,10 @@ operations, [SDK development](sdk-development.md) for operation selection or pub
   follow only one of those actions. Factory save semantics are owned by
   [SDK development](sdk-development.md).
 - Root contact mutations must use `contacts.update()` or `contacts.delete({ confirm: true })`.
-  Curated invoice/order updates and deletes must remain draft-only, with deletion requiring
-  `{ confirm: true }`. Reset-to-open must require `{ confirmUnlinkTransactions: true }`.
+  Curated invoice, order, credit-note and voucher updates and supported deletions must
+  verify the requested identity and draft status before writing. A reload must match the
+  same ID. Position writes must verify the position ID, parent reference and parent draft.
+  Deletion requires `{ confirm: true }`. Reset-to-open requires `{ confirmUnlinkTransactions: true }`.
 
 ### Workflow evidence and recovery
 
@@ -113,6 +115,8 @@ operations, [SDK development](sdk-development.md) for operation selection or pub
   `create` children to an existing contact, or replace/delete unmentioned children.
 - Contact child updates/removals must verify child ID, object type, and owning contact first.
   Removal requires `{ confirm: true }`; synchronize only application-owned child IDs.
+- Credit-note printing requires `{ confirm: true }`. Treat the rendering GET as a write.
+  Legacy DATEV export must send `enshrine: false` unless explicitly confirmed.
 - Application dunning logic should call `reminders.checkEligibility()` first and treat
   `data.eligible: false` as an expected business result. `reminders.create()` must repeat the
   read-only checks, require explicit delivery to send, refuse a new reminder while the prior one
@@ -137,8 +141,8 @@ operations, [SDK development](sdk-development.md) for operation selection or pub
 ## Architecture and dependency boundaries
 
 - `src/client/axios-transport.ts` owns URL validation, authentication, retry execution, logging,
-  and result/error normalization. Generated operations receive retry metadata from
-  `src/client/operation-catalog.ts`.
+  and result/error normalization. `src/client/operations.ts` exposes the effective catalog
+  backed by `src/client/operation-catalog.ts`.
 - `src/bundles/**` composes generated raw operations and records workflow evidence. Curated
   workflows must not bypass the shared transport or weaken its write-retry policy.
 - The application owns business authorization, tenant selection, idempotency decisions,

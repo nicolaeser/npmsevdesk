@@ -1,3 +1,4 @@
+import { expectRejectedCall } from "./type-assertions.js";
 import {
   SevdeskLookupAmbiguityError,
   taxes,
@@ -41,18 +42,12 @@ async function verifyLookupContracts(): Promise<void> {
     destinationCountry: country.data,
     rate: 20
   });
-  // @ts-expect-error exactly one check-account criterion is required
-  await client.lookup.checkAccount({ iban: "DE02", name: "Bank" });
-  // @ts-expect-error exactly one check-account criterion is required
-  await client.lookup.checkAccount({});
-  // @ts-expect-error exactly one part criterion is required
-  await client.lookup.part({ partNumber: "SKU-123", name: "Support" });
-  // @ts-expect-error exactly one part criterion is required
-  await client.lookup.part({});
-  // @ts-expect-error contact lookup is intentionally customer-number based
-  await client.lookup.contact({ name: "Acme" });
-  // @ts-expect-error country lookup accepts an ISO code, never a sevdesk numeric ID
-  await client.lookup.country({ id: 33 });
+  expectRejectedCall(client.lookup.checkAccount, { iban: "DE02", name: "Bank" });
+  expectRejectedCall(client.lookup.checkAccount, {});
+  expectRejectedCall(client.lookup.part, { partNumber: "SKU-123", name: "Support" });
+  expectRejectedCall(client.lookup.part, {});
+  expectRejectedCall(client.lookup.contact, { name: "Acme" });
+  expectRejectedCall(client.lookup.country, { id: 33 });
   const notFound = new SevdeskLookupNotFoundError("Contact", {
     customerNumber: "K-10042"
   });

@@ -1,5 +1,8 @@
+import { expectTypeOf } from "vitest";
+import { expectRejectedCall } from "./type-assertions.js";
 import {
   InvoiceStatus,
+  type InvoiceStatusInput,
   TaxRule,
   rawEnumCode,
   resolveEnumValueStrict
@@ -95,25 +98,26 @@ const futureEInvoiceReference: InvoiceFactoryInput["invoice"]["einvoiceReference
 );
 void futureEInvoiceReference;
 
-// @ts-expect-error unknown e-invoice reference codes require the branded raw escape hatch
-const unknownEInvoiceReference: InvoiceFactoryInput["invoice"]["einvoiceReference"] = "BT-15";
-void unknownEInvoiceReference;
+expectTypeOf<"BT-15">().not.toExtend<InvoiceFactoryInput["invoice"]["einvoiceReference"]>();
 
 const wrongDomainEInvoiceReference = rawEnumCode("SendType", "BT-15");
-// @ts-expect-error raw escape hatches cannot cross enum domains
-void (wrongDomainEInvoiceReference satisfies InvoiceFactoryInput["invoice"]["einvoiceReference"]);
+expectTypeOf(wrongDomainEInvoiceReference).not.toExtend<
+  InvoiceFactoryInput["invoice"]["einvoiceReference"]
+>();
 
 const knownStatus: InvoiceFactoryInput["invoice"]["status"] = 100;
 void knownStatus;
 
 const futureStatus = rawEnumCode("InvoiceStatus", 150);
-void (futureStatus satisfies import("../src/enums/domain-enums.js").InvoiceStatusInput);
+void (futureStatus satisfies InvoiceStatusInput);
 
 const wrongDomainStatus = rawEnumCode("OrderStatus", 150);
-// @ts-expect-error raw escape hatches cannot cross enum domains
-void (wrongDomainStatus satisfies import("../src/enums/domain-enums.js").InvoiceStatusInput);
-// @ts-expect-error the public resolver enforces the same domain boundary
-resolveEnumValueStrict(InvoiceStatus, wrongDomainStatus);
+expectTypeOf(wrongDomainStatus).not.toExtend<InvoiceStatusInput>();
+expectRejectedCall(
+  resolveEnumValueStrict<typeof InvoiceStatus, typeof wrongDomainStatus>,
+  InvoiceStatus,
+  wrongDomainStatus
+);
 
 const futureDelivery = buildDeliveryPayload({
   channel: "mark-sent",
@@ -122,17 +126,12 @@ const futureDelivery = buildDeliveryPayload({
 const retainedFutureCode: "NEW" = futureDelivery.sendType;
 void retainedFutureCode;
 
-// @ts-expect-error unknown unbranded status codes are rejected
-const unknownStatus: import("../src/enums/domain-enums.js").InvoiceStatusInput = 150;
-void unknownStatus;
+expectTypeOf<150>().not.toExtend<InvoiceStatusInput>();
 
-// @ts-expect-error semantic enum typos are rejected
-const invalidInvoiceType: InvoiceFactoryInput["invoice"]["invoiceType"] = "norml";
-void invalidInvoiceType;
+expectTypeOf<"norml">().not.toExtend<InvoiceFactoryInput["invoice"]["invoiceType"]>();
 
-// @ts-expect-error Factory workflows require at least one position
-const emptyInvoice: InvoiceFactoryInput = { invoice, positions: [] };
-void emptyInvoice;
+const emptyInvoice = { invoice, positions: [] } as const;
+expectTypeOf(emptyInvoice).not.toExtend<InvoiceFactoryInput>();
 
 const dynamicPositions: InvoicePositionInput[] = [invoicePosition];
 const narrowedPositions = nonEmpty(dynamicPositions, "invoice positions");
@@ -157,14 +156,13 @@ const customTaxContact = {
 } satisfies ContactCreateInput;
 void customTaxContact;
 
-// @ts-expect-error a contact's custom legacy tax default requires its TaxSet
-const invalidCustomTaxContact: ContactCreateInput = {
+const invalidCustomTaxContact = {
   kind: "organisation",
   name: "Broken Tax GmbH",
   category: "customer",
   taxType: "custom"
-};
-void invalidCustomTaxContact;
+} as const;
+expectTypeOf(invalidCustomTaxContact).not.toExtend<ContactCreateInput>();
 
 const person = {
   kind: "person",
@@ -175,15 +173,14 @@ const person = {
 } satisfies ContactCreateInput;
 void person;
 
-// @ts-expect-error a person cannot also carry an organisation name
-const invalidPerson: ContactCreateInput = {
+const invalidPerson = {
   kind: "person",
   firstName: "Ada",
   lastName: "Lovelace",
   name: "Analytical Engines Ltd",
   category: "customer"
-};
-void invalidPerson;
+} as const;
+expectTypeOf(invalidPerson).not.toExtend<ContactCreateInput>();
 
 const customLegacyTax = {
   bookkeepingSystem: "1.0",
@@ -192,12 +189,11 @@ const customLegacyTax = {
 } satisfies TaxConfiguration;
 void customLegacyTax;
 
-// @ts-expect-error custom legacy tax requires a taxSet
-const missingCustomTaxSet: TaxConfiguration = {
+const missingCustomTaxSet = {
   bookkeepingSystem: "1.0",
   taxType: "custom"
-};
-void missingCustomTaxSet;
+} as const;
+expectTypeOf(missingCustomTaxSet).not.toExtend<TaxConfiguration>();
 
 const netPosition = {
   taxRate: 19,
@@ -207,12 +203,11 @@ const netPosition = {
 } satisfies VoucherPosition20Input;
 void netPosition;
 
-// @ts-expect-error a net position cannot provide the read-only gross sum
-const contradictoryAmount: VoucherPosition20Input = {
+const contradictoryAmount = {
   ...netPosition,
   sumGross: 119
-};
-void contradictoryAmount;
+} as const;
+expectTypeOf(contradictoryAmount).not.toExtend<VoucherPosition20Input>();
 
 const voucher20 = {
   voucher: {
@@ -227,8 +222,7 @@ const voucher20 = {
 } satisfies VoucherFactoryInput;
 void voucher20;
 
-// @ts-expect-error bookkeeping 2.0 positions require accountDatev
-const wrongVoucherAccount: VoucherFactoryInput = {
+const wrongVoucherAccount = {
   voucher: {
     voucherDate: "2026-07-30",
     creditDebit: "expense",
@@ -245,15 +239,14 @@ const wrongVoucherAccount: VoucherFactoryInput = {
       accountingType: refs.accountingType(1)
     }
   ]
-};
-void wrongVoucherAccount;
+} as const;
+expectTypeOf(wrongVoucherAccount).not.toExtend<VoucherFactoryInput>();
 
 const accountSelector = { iban: "DE02120300000000202051" } satisfies CheckAccountSelector;
 void accountSelector;
 
-// @ts-expect-error an empty selector could accidentally select an unrelated account
-const emptySelector: CheckAccountSelector = {};
-void emptySelector;
+const emptySelector = {} as const;
+expectTypeOf(emptySelector).not.toExtend<CheckAccountSelector>();
 
 const standardEmail = {
   channel: "email",
@@ -263,19 +256,14 @@ const standardEmail = {
 } satisfies StandardEmailDelivery;
 void standardEmail;
 
-const invalidStandardEmail: StandardEmailDelivery = {
-  ...standardEmail,
-  // @ts-expect-error only invoice email delivery supports sendXml
-  sendXml: true
-};
-void invalidStandardEmail;
+const invalidStandardEmail = { ...standardEmail, sendXml: true } as const;
+expectTypeOf(invalidStandardEmail).not.toExtend<StandardEmailDelivery>();
 
-const draftDelivery: FinalisingMarkSentDelivery = {
+const draftDelivery = {
   channel: "mark-sent",
-  // @ts-expect-error a finalising delivery cannot deliberately remain a draft
   sendDraft: true
-};
-void draftDelivery;
+} as const;
+expectTypeOf(draftDelivery).not.toExtend<FinalisingMarkSentDelivery>();
 
 const validFinalisingPlan = {
   delivery: { channel: "mark-sent" },
@@ -283,17 +271,14 @@ const validFinalisingPlan = {
 } satisfies InvoiceFinalisingPlan;
 void validFinalisingPlan;
 
-// @ts-expect-error at least one finalising action is required
-const emptyFinalisingPlan: InvoiceFinalisingPlan = {};
-void emptyFinalisingPlan;
+const emptyFinalisingPlan = {} as const;
+expectTypeOf(emptyFinalisingPlan).not.toExtend<InvoiceFinalisingPlan>();
 
-// @ts-expect-error a newly created draft must transition before it can be enshrined
-const enshrineOnlyFinalisingPlan: InvoiceFinalisingPlan = { enshrine: true };
-void enshrineOnlyFinalisingPlan;
+const enshrineOnlyFinalisingPlan = { enshrine: true } as const;
+expectTypeOf(enshrineOnlyFinalisingPlan).not.toExtend<InvoiceFinalisingPlan>();
 
-// @ts-expect-error enshrine false is not itself a finalising action
-const falseOnlyFinalisingPlan: InvoiceFinalisingPlan = { enshrine: false };
-void falseOnlyFinalisingPlan;
+const falseOnlyFinalisingPlan = { enshrine: false } as const;
+expectTypeOf(falseOnlyFinalisingPlan).not.toExtend<InvoiceFinalisingPlan>();
 
 const referencedPart = refs.part(1);
 const referencedCostCentre = refs.costCentre(2);

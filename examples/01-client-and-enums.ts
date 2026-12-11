@@ -10,6 +10,7 @@ import {
   type InvoiceStatusInput
 } from "npmsevdesk";
 
+// Read the token from the environment to keep it out of source control.
 const apiToken = process.env.SEVDESK_API_TOKEN;
 
 if (!apiToken) {
@@ -25,6 +26,7 @@ const client = createSevdeskClient({
   }
 });
 
+// RE means a normal invoice here and a final invoice when converting an order.
 const status: InvoiceStatusInput = InvoiceStatus.OPEN;
 const contactDepth: ContactDepthInput = ContactDepth.ORGANISATIONS_ONLY;
 const finalInvoiceFromOrder: InvoiceFromOrderPartialTypeInput = InvoiceFromOrderPartialType.FINAL;

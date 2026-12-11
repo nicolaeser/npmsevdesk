@@ -15,6 +15,7 @@ if (!apiToken) {
 const client = createSevdeskClient({ apiToken });
 
 try {
+  // Resolve the tax plan for a German consumer on the sale date.
   const de = await client.taxes.resolveSale({
     country: "DE",
     customerType: TaxCustomerType.CONSUMER,
@@ -28,6 +29,8 @@ try {
     paymentCountry: "NL"
   } as const;
   console.log("NL location", assessTaxLocation(locationEvidence));
+
+  // For this Dutch sale, split the gross price into net amount and VAT.
   const quote = await client.taxes.quoteSale({
     country: "NL",
     customerType: TaxCustomerType.CONSUMER,
@@ -54,6 +57,8 @@ try {
     effectiveDate: new Date()
   });
   console.log("US", us.data.taxRule, us.data.defaultTaxRate);
+
+  // Replace the sample VAT ID and timestamp with a real verification result.
   const frCompany = await client.taxes.resolveSale({
     country: "FR",
     customerType: TaxCustomerType.BUSINESS,

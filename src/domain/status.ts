@@ -119,7 +119,7 @@ export function normalizePartStatus(value: unknown): PartNormalizedStatus {
   return normalizeStatus(value, partStatuses, "part");
 }
 
-function normalizeStatus<TMap extends Readonly<Record<number, string>>>(
+export function normalizeStatus<TMap extends Readonly<Record<number, string>>>(
   value: unknown,
   values: TMap,
   resource: string
