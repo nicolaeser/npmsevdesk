@@ -1,6 +1,6 @@
 import axios, { type InternalAxiosRequestConfig } from "axios";
 import { describe, expect, it } from "vitest";
-import { createSevdeskClient } from "../src/client/sevdesk-client.js";
+import { createSevdeskClient, type SevdeskClient } from "../src/client/sevdesk-client.js";
 import { InvoiceFromOrderPartialType, rawEnumCode } from "../src/enums/domain-enums.js";
 import { taxes } from "../src/taxes/presets.js";
 import { refs } from "../src/types/references.js";
@@ -641,6 +641,125 @@ describe("nested Factory response IDs", () => {
       performed: true,
       operationId: "creditNoteEnshrine"
     });
+  });
+});
+
+describe("Factory position lists after a successful save", () => {
+  const { invoice: sales, positions } = invoiceInput();
+  const { invoiceDate, ...common } = sales;
+  const documents = {
+    invoice: {
+      url: "/Invoice/Factory/saveInvoice",
+      header: { id: "11", objectName: "Invoice", status: "100", invoiceType: "RE" },
+      list: "invoicePos",
+      create: (client: SevdeskClient) => client.invoices.create(invoiceInput())
+    },
+    order: {
+      url: "/Order/Factory/saveOrder",
+      header: { id: "11", objectName: "Order", status: "100" },
+      list: "orderPos",
+      create: (client: SevdeskClient) =>
+        client.orders.create({
+          order: {
+            ...common,
+            orderNumber: "AN-1000",
+            orderDate: invoiceDate,
+            orderType: "AN",
+            header: "Proposal AN-1000",
+            version: 0,
+            taxText: "Umsatzsteuer 19%",
+            addressCountry: refs.country(1)
+          },
+          positions
+        })
+    },
+    voucher: {
+      url: "/Voucher/Factory/saveVoucher",
+      header: { id: "11", objectName: "Voucher", status: "50" },
+      list: "voucherPos",
+      create: (client: SevdeskClient) =>
+        client.vouchers.create({
+          voucher: {
+            voucherDate: "2026-07-30",
+            creditDebit: "expense",
+            tax: taxes.manual.expense({ bookkeepingSystem: "2.0", taxRule: 9 })
+          },
+          positions: [{ taxRate: 19, net: true, sumNet: 10, accountDatev: refs.accountDatev(1) }]
+        })
+    },
+    creditNote: {
+      url: "/CreditNote/Factory/saveCreditNote",
+      header: { id: "11", objectName: "CreditNote", status: "100" },
+      list: "creditNotePos",
+      create: (client: SevdeskClient) =>
+        client.creditNotes.create({
+          creditNote: { ...common, creditNoteDate: invoiceDate },
+          positions
+        })
+    }
+  } as const;
+  const names = ["invoice", "order", "voucher", "creditNote"] as const;
+
+  function factoryClient(reply: (url: string) => unknown) {
+    const calls: string[] = [];
+    const client = createSevdeskClient({
+      apiToken: "test-token",
+      axiosInstance: axios.create({
+        adapter: adapter((config) => {
+          calls.push(config.url ?? "");
+          return jsonResponse(config, { objects: structuredClone(reply(config.url ?? "")) });
+        })
+      })
+    });
+    return { client, calls };
+  }
+
+  it.each(names)("returns the saved %s when its position list is unusable", async (name) => {
+    const { url, header, list, create } = documents[name];
+    for (const value of [null, {}, { id: "1" }, "future", 0, false]) {
+      const wire = { [name]: header, [list]: value };
+      const { client, calls } = factoryClient(() => wire);
+      const result = await create(client);
+      expect(result.data).toMatchObject({ [name]: { id: "11" }, positions: [] });
+      expect(result.objects).toEqual(wire);
+      expect(result.json).toEqual({ objects: wire });
+      expect(result.raw.data).toEqual({ objects: wire });
+      expect(calls).toEqual([url]);
+    }
+  });
+
+  it.each(names)("keeps %s position rows and still rejects a missing document", async (name) => {
+    const { header, list, create } = documents[name];
+    const rows = [{ id: "1" }, { id: "2" }];
+    const saved = await create(factoryClient(() => ({ [name]: header, [list]: rows })).client);
+    expect(saved.data.positions).toEqual(rows);
+    const { client } = factoryClient(() => ({ [list]: rows }));
+    await expect(create(client)).rejects.toBeInstanceOf(SevdeskResponseValidationError);
+  });
+
+  it("delivers a saved invoice whose position list is null", async () => {
+    const { header, url } = documents.invoice;
+    const { client, calls } = factoryClient((requested) =>
+      requested === url ? { invoice: header, invoicePos: null } : { ...header, status: "200" }
+    );
+    const result = await client.invoices.createAndDeliver({
+      ...invoiceInput(),
+      delivery: { channel: "mark-sent" }
+    });
+    expect(result.data.created).toMatchObject({ invoice: { id: "11" }, positions: [] });
+    expect(result.steps.map((step) => step.operationId)).toEqual([
+      "createInvoiceByFactory",
+      "invoiceSendBy"
+    ]);
+    expect(calls).toEqual([url, "/Invoice/11/sendBy"]);
+  });
+
+  it("converts an invoice into a credit note whose position list is null", async () => {
+    const { header } = documents.creditNote;
+    const { client, calls } = factoryClient(() => ({ creditNote: header, creditNotePos: null }));
+    const result = await client.creditNotes.createFromInvoice({ invoiceId: 42 });
+    expect(result.data.created).toMatchObject({ creditNote: { id: "11" }, positions: [] });
+    expect(calls).toEqual(["/CreditNote/Factory/createFromInvoice"]);
   });
 });
 

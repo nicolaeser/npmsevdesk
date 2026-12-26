@@ -1,19 +1,27 @@
+import { expectTypeOf } from "vitest";
 import { expectRejectedCall } from "./type-assertions.js";
 import {
+  matchVoucherPositionGuidance,
   rawEmbed,
+  readVoucherPositionAsset,
   refs,
+  type CreatedVoucher,
   type CreditNotePositionListResult,
   type OrderPositionDeleteResult,
   type OrderPositionUpdateResult,
   type OrderRelatedObjectListResult,
   type SevdeskClient,
+  type VoucherPosition10Input,
+  type VoucherPosition20Input,
   type VoucherPositionListResult
 } from "../src/index.js";
 import type {
+  AccountingTypeListResult,
   OrderDiscountListResult,
   OrderPositionListResult,
   OrderPositionsBundle
 } from "../src/bundles-entry.js";
+import type { VoucherPositionGuidanceMatch } from "../src/types-entry.js";
 
 declare const client: SevdeskClient;
 
@@ -30,8 +38,27 @@ async function positionContracts(): Promise<void> {
     embed: ["creditNote", rawEmbed("part.category")]
   });
   const vouchers: VoucherPositionListResult = await client.vouchers.listPositions(8, {
-    embed: ["accountingType", "voucher"]
+    embed: ["accountDatev", "accountingType", "voucher"]
   });
+  const legacy: AccountingTypeListResult = await client.vouchers.listAccountingTypes({ limit: 50 });
+  expectTypeOf(legacy.data[0]?.objectName).toEqualTypeOf<"AccountingType" | undefined>();
+  expectTypeOf(legacy.pagination.returned).toEqualTypeOf<number>();
+  expectTypeOf(readVoucherPositionAsset(vouchers.objects?.[0])).toEqualTypeOf<boolean | undefined>();
+  expectTypeOf(vouchers.data[0]?.isAsset).toEqualTypeOf<boolean | undefined>();
+  expectTypeOf<CreatedVoucher["positions"][number]["isAsset"]>().toEqualTypeOf<boolean | undefined>();
+  expectTypeOf<VoucherPosition10Input["isAsset"]>().toEqualTypeOf<boolean | undefined>();
+  expectTypeOf<VoucherPosition20Input["isAsset"]>().toEqualTypeOf<boolean | undefined>();
+  const guidance = await client.taxes.listGuidance({ scope: "expense" });
+  const match: VoucherPositionGuidanceMatch = matchVoucherPositionGuidance(vouchers.data[0]!, guidance.data);
+  if (match.matched) {
+    expectTypeOf(match.guidance.account.number).toEqualTypeOf<string>();
+    expectTypeOf(match).not.toHaveProperty("reason");
+  } else {
+    expectTypeOf(match.reason).toEqualTypeOf<
+      "NO_ACCOUNT_DATEV" | "INVALID_ACCOUNT_DATEV" | "ACCOUNT_NOT_FOUND" | "ACCOUNT_AMBIGUOUS"
+    >();
+    expectTypeOf(match).not.toHaveProperty("guidance");
+  }
   const positions = await bundle.list({ order: refs.order(5), offset: 0 });
   for (const result of [list, positions, discounts, related, credits, vouchers]) {
     const returned: number = result.pagination.returned;

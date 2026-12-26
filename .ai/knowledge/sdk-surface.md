@@ -29,6 +29,22 @@ Load this when adopting the package or choosing between curated, lookup, tax, an
   `creditNotes.listPositions` and `vouchers.listPositions` allow an optional parent ID.
   The credit note filter sends `creditNote[objectName]=creditNote`, while the response
   reference uses `CreditNote`. See `examples/17-positions.ts` and `test/positions-api.test.ts`.
+- `vouchers.listPositions` and `vouchers.create` return position `isAsset` and `net` as booleans
+  in `result.data` when sevdesk sends a boolean, 1/0 or their string forms. An unrecognized
+  `isAsset` is omitted and an unrecognized `net` stays as sent. Through 0.5.0 both kept their
+  wire form, so comparisons with `"1"` or `"0"` must change to `true` or `false`. For wire rows,
+  use `readVoucherPositionAsset(row)`, which returns `undefined` when the flag is missing or
+  unrecognized, or when `objectName` names another model. `Boolean(row.isAsset)` is wrong
+  because `"false"` is truthy.
+- `matchVoucherPositionGuidance(position, guidance)` compares the bookkeeping 2.0
+  `accountDatev.id` with `taxes.listGuidance` data and sends no request. Only a unique match
+  returns `guidance`. Otherwise `reason` is `NO_ACCOUNT_DATEV`, `INVALID_ACCOUNT_DATEV`,
+  `ACCOUNT_NOT_FOUND` or `ACCOUNT_AMBIGUOUS`. It does not check direction, tax rule or rate.
+  Use `taxes.checkVoucherCompatibility` for that.
+- `vouchers.listAccountingTypes` lists the bookkeeping 1.0 accounts that position
+  `accountingType` references point to. For assets and accounts in both bookkeeping systems, see
+  `examples/20-voucher-position-assets.ts`, `test/positions-api.test.ts` and the
+  [asset and accounting type limitations](known-limitations.md).
 - `documents.list` supports a contact filter. `privateTransactionRules` exposes list,
   create and confirmed deletion. Each supplied field must match a case-sensitive substring
   of the imported transaction. See the vendor OpenAPI `PrivateTransactionRule` description
@@ -86,6 +102,13 @@ Curated `result.data` is normalized after identity/status/code boundary checks. 
 and credential-safe `raw` stay wire-shaped. Status is `{ status, statusCode, statusKnown }`. Other
 coded fields live under `semantic.<field>.{ name, code, known }`. Curated lists require
 `pagination`.
+
+`create` on `invoices`, `orders`, `vouchers` and `creditNotes` returns the saved document even when
+sevdesk sends no usable position list. `result.data.positions` is then `[]`, so check
+`result.objects` before concluding that no positions were saved. Through 0.5.0 a `null` list raised
+`SevdeskResponseValidationError` after the save. That error can still occur when the returned
+document itself is missing or invalid. It does not prove that nothing was saved, so look the
+document up before creating it again. See `test/workflows.test.ts`.
 
 ## Examples
 

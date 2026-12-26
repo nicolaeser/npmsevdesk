@@ -16,9 +16,15 @@ import type {
   VoucherListResult,
   VoucherResult
 } from "../domain/results.js";
-import { normalizeNamed, requireCollection, requireValue } from "../domain/normalizers.js";
+import {
+  normalizeNamed,
+  normalizeVoucherPosition,
+  requireCollection,
+  requireValue
+} from "../domain/normalizers.js";
 import { VoucherStatus } from "../enums/domain-enums.js";
 import type { SevdeskVoucher } from "../domain/models.js";
+import type { PaginatedSevdeskResult } from "../types/pagination-result.js";
 import type { SevdeskIdInput, SevdeskReference } from "../types/references.js";
 import { SevdeskConfigurationError, SevdeskResponseValidationError } from "../utils/errors.js";
 import { mapPaginatedResultData } from "../utils/result.js";
@@ -38,6 +44,7 @@ import {
   forwardCompatibleBody,
   forwardCompatibleRequest,
   numericId,
+  pageQuery,
   pageQueryWithEmbed,
   requireEntityId,
   requireMatchingResultId,
@@ -49,6 +56,7 @@ import type {
   NamedBinaryUpload,
   OperationData,
   OperationResult,
+  PageOptions,
   VoucherBookingInput,
   VoucherFactoryInput,
   RequireAtLeastOne,
@@ -56,6 +64,20 @@ import type {
   WorkflowActionReceipt,
   WorkflowResult
 } from "./types.js";
+
+export type AccountingTypeListOptions = Omit<PageOptions, "embed">;
+
+interface AccountingTypeWire {
+  readonly id: number | string;
+  readonly objectName?: string;
+  readonly [field: string]: unknown;
+}
+
+export type AccountingTypeListResult = PaginatedSevdeskResult<
+  { readonly objects?: readonly AccountingTypeWire[]; readonly total?: number | string },
+  readonly (SevdeskReference<"AccountingType", string> & Readonly<Record<string, unknown>>)[],
+  undefined
+>;
 
 export interface VoucherUpdateFields {
   readonly costCentre?: SevdeskReference<"CostCentre">;
@@ -161,6 +183,24 @@ export class VouchersBundle {
     );
     return mapVoucherListResult(result);
   }
+  public async listAccountingTypes(
+    options: AccountingTypeListOptions = {},
+    requestOptions?: CuratedRequestOptions
+  ): Promise<AccountingTypeListResult> {
+    const result = await this.client.request<AccountingTypeListResult["json"], undefined>({
+      method: "GET",
+      path: "/AccountingType",
+      query: pageQuery(options, "accounting types"),
+      retrySafe: true,
+      ...(requestOptions === undefined ? {} : { options: requestOptions })
+    });
+    return mapPaginatedResultData(
+      result,
+      requireCollection(result.data, "accounting type").map((row) =>
+        normalizeNamed(row, "AccountingType", "accounting type")
+      )
+    );
+  }
   public async listPositions(
     voucherId?: SevdeskIdInput,
     options: VoucherPositionListOptions = {},
@@ -181,7 +221,11 @@ export class VouchersBundle {
     return mapPaginatedResultData(
       result,
       requireCollection(result.data, "voucher position").map((row) => {
-        const position = normalizeNamed(row, "VoucherPos", "voucher position");
+        const position = normalizeNamed(
+          normalizeVoucherPosition(row),
+          "VoucherPos",
+          "voucher position"
+        );
         requirePositionOwner(position.voucher, "Voucher", id);
         return position;
       })

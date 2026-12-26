@@ -12,6 +12,7 @@ export {
   VoucherSalesTaxRule
 } from "./constants.js";
 export { SevdeskTaxConfigurationError } from "./errors.js";
+export { matchVoucherPositionGuidance } from "./guidance.js";
 export { assessTaxLocation } from "./location.js";
 export type { TaxLocationAssessment, TaxLocationEvidence, TaxLocationSource } from "./location.js";
 export { taxes } from "./presets.js";
@@ -119,6 +120,7 @@ export type {
   TaxValidationResult,
   VatIdEvidence,
   VatIdStatusValue,
+  VoucherPositionGuidanceMatch,
   VoucherRevenueTaxConfiguration,
   VoucherRevenueTaxInput,
   VoucherRevenueTaxRuleInput,

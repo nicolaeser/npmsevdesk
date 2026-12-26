@@ -2,18 +2,25 @@ import axios, { type InternalAxiosRequestConfig } from "axios";
 import { describe, expect, it } from "vitest";
 import {
   createSevdeskClient,
+  ExpenseTaxRule,
+  matchVoucherPositionGuidance,
+  readVoucherPositionAsset,
   refs,
   SevdeskConfigurationError,
   SevdeskResponseValidationError,
+  taxes,
   type OrderPositionUpdateInput
 } from "../src/index.js";
 import { adapter, jsonResponse, requestJson, responseError } from "./helpers.js";
 
-function fixture(reply: (request: InternalAxiosRequestConfig, index: number) => unknown) {
+function fixture(
+  reply: (request: InternalAxiosRequestConfig, index: number) => unknown,
+  unsafeOperations = true
+) {
   const calls: InternalAxiosRequestConfig[] = [];
   const client = createSevdeskClient({
     apiToken: "test-token",
-    retries: { unsafeOperations: true, attempts: 3, baseDelayMs: 1 },
+    retries: { unsafeOperations, attempts: 3, baseDelayMs: 1 },
     axiosInstance: axios.create({
       adapter: adapter((config) => {
         calls.push(config);
@@ -123,6 +130,324 @@ describe("curated position and order collections", () => {
     await expect(client.vouchers.listPositions(8)).rejects.toThrow("Unexpected parent Voucher");
     await expect(client.creditNotes.listPositions(6)).rejects.toThrow("Unexpected parent CreditNote");
     await expect(client.orders.listRelatedObjects(5)).rejects.toThrow("related order object type");
+  });
+});
+
+describe("voucher position evidence", () => {
+  const voucher = { id: "8", objectName: "Voucher" };
+  const accountDatev = { id: "0042", objectName: "AccountDatev" };
+  const guide = {
+    accountDatevId: "42",
+    accountNumber: "0070",
+    accountName: "Example",
+    allowedReceiptTypes: ["EXPENSE"],
+    allowedTaxRules: [{ id: "9", name: "VORST_ABZ_AUFW", taxRates: ["NINETEEN"] }]
+  };
+  const purchase = {
+    voucher: {
+      voucherDate: "2026-07-30",
+      creditDebit: "expense",
+      tax: taxes.manual.expense({
+        bookkeepingSystem: "2.0", taxRule: ExpenseTaxRule.DEDUCTIBLE_INPUT_TAX
+      })
+    },
+    positions: [{ net: true, sumNet: 10, taxRate: 19, accountDatev: refs.accountDatev(42) }]
+  } as const;
+
+  it("only reads the position's own asset flag and never guesses from other fields", () => {
+    for (const value of [true, "true", 1, "1", " TRUE "]) {
+      expect(readVoucherPositionAsset({ isAsset: value })).toBe(true);
+    }
+    for (const value of [false, "false", 0, "0", " FALSE "]) {
+      expect(readVoucherPositionAsset({ isAsset: value })).toBe(false);
+    }
+    for (const value of [undefined, null, "", " ", "yes", "no", "01", "2", 2, -1, [], {}, NaN]) {
+      expect(readVoucherPositionAsset({ isAsset: value })).toBeUndefined();
+    }
+    for (const row of [
+      null, undefined, true, "true", [], {}, Object.create({ isAsset: true }),
+      { objectName: "Voucher", isAsset: true },
+      { accountDatev: { ...accountDatev, isAsset: true }, comment: "GWG", sumNet: "1" }
+    ]) {
+      expect(readVoucherPositionAsset(row)).toBeUndefined();
+    }
+  });
+
+  it("keeps unknown flags out of curated data and retains all original wire views", async () => {
+    const objects = [
+      { id: "01", voucher, accountDatev, isAsset: "false", net: "true" },
+      { id: 2, voucher, isAsset: 1, net: "false" },
+      { id: 3, voucher, isAsset: "future" },
+      { id: 4, voucher, isAsset: null },
+      { id: 5, voucher }
+    ];
+    const wire = { objects, total: "5" };
+    const { client, requests } = fixture(() => structuredClone(wire));
+    const result = await client.vouchers.listPositions(8, { embed: ["accountDatev"] });
+    expect(result.data.map((row) => row.isAsset)).toEqual([false, true, undefined, undefined, undefined]);
+    expect(result.data[0]).toMatchObject({ id: "1", objectName: "VoucherPos", net: true });
+    expect(result.data[1]?.net).toBe(false);
+    for (const row of result.data.slice(2)) expect(row).not.toHaveProperty("isAsset");
+    expect(result.pagination).toMatchObject({ returned: 5, total: 5 });
+    expect(result.objects).toEqual(objects);
+    expect(result.json).toEqual(wire);
+    expect(result.raw.data).toEqual(wire);
+    expect(result.toJSON()).toEqual(wire);
+    const raw = await client.raw.voucherPos.getVoucherPositions();
+    expect(raw.data).toEqual(objects);
+    expect(readVoucherPositionAsset(raw.data?.[0])).toBe(false);
+    expect(requests()).toEqual(["get /VoucherPos", "get /VoucherPos"]);
+  });
+
+  it("normalizes Factory responses independently of the submitted booleans", async () => {
+    const wire = {
+      objects: {
+        voucher: { ...voucher, status: "50" },
+        voucherPos: [{ isAsset: "0" }, { isAsset: "true" }, { isAsset: "future" }]
+      }
+    };
+    const { client, calls, requests } = fixture(() => structuredClone(wire));
+    const line = { net: true, sumNet: 10, taxRate: 19, accountDatev: refs.accountDatev(42) } as const;
+    const result = await client.vouchers.create({
+      voucher: {
+        voucherDate: "2026-07-30",
+        creditDebit: "expense",
+        tax: taxes.manual.expense({
+          bookkeepingSystem: "2.0", taxRule: ExpenseTaxRule.DEDUCTIBLE_INPUT_TAX
+        })
+      },
+      positions: [{ ...line, isAsset: true }, { ...line, isAsset: false }, line]
+    });
+    expect(requests()).toEqual(["post /Voucher/Factory/saveVoucher"]);
+    const saved = { ...line, objectName: "VoucherPos", mapAll: true };
+    expect(requestJson(calls[0]!)).toEqual({
+      voucher: {
+        objectName: "Voucher", mapAll: true, voucherDate: "2026-07-30", creditDebit: "C",
+        status: 50, voucherType: "VOU", taxRule: { id: 9, objectName: "TaxRule" }
+      },
+      voucherPosSave: [{ ...saved, isAsset: true }, { ...saved, isAsset: false }, saved],
+      voucherPosDelete: null
+    });
+    expect(result.data.positions).toEqual([{ isAsset: false }, { isAsset: true }, {}]);
+    expect(result.objects).toEqual(wire.objects);
+    expect(result.json).toEqual(wire);
+    expect(result.raw.data).toEqual(wire);
+  });
+
+  it("supports unwrapped legacy Factory responses and preserves false on input", async () => {
+    const accountingType = refs.accountingType(42);
+    const wire = {
+      voucher: { ...voucher, status: "50" },
+      voucherPos: [{ accountingType, net: " FALSE ", isAsset: "true" }]
+    };
+    const { client, calls } = fixture(() => structuredClone(wire));
+    const line = { net: false, sumGross: 10, taxRate: 19, accountingType, isAsset: false } as const;
+    const result = await client.vouchers.create({
+      voucher: {
+        voucherDate: "2026-07-30",
+        creditDebit: "expense",
+        tax: taxes.manual.expense({ bookkeepingSystem: "1.0", taxType: "DEFAULT" })
+      },
+      positions: [line]
+    });
+    expect(requestJson(calls[0]!)).toMatchObject({
+      voucher: { taxType: "default" }, voucherPosSave: [line]
+    });
+    expect(result.data.positions).toEqual([{ accountingType, net: false, isAsset: true }]);
+    expect(result.raw.data).toEqual(wire);
+  });
+
+  it.each([
+    { row: null },
+    { row: "future" },
+    { row: [] },
+    { row: { net: null, isAsset: null }, curated: { net: null } },
+    { row: { net: "", isAsset: "" }, curated: { net: "" } },
+    { row: { net: "future", isAsset: 2 }, curated: { net: "future" } },
+    {
+      row: { objectName: null, isAsset: "1", net: "0" },
+      curated: { objectName: null, isAsset: true, net: false }
+    },
+    {
+      row: { id: "007", objectName: "InvoicePos", isAsset: true, net: 1, future: { kept: null } },
+      curated: {
+        id: "007", objectName: "InvoicePos", isAsset: true, net: true, future: { kept: null }
+      }
+    },
+    {
+      row: { id: 7, objectName: "VoucherPos", isAsset: 0, sumNet: "10" },
+      curated: { id: 7, objectName: "VoucherPos", isAsset: false, sumNet: "10" }
+    }
+  ])("returns the saved voucher for the Factory row $row", async ({ row, curated = row }) => {
+    const wire = {
+      objects: {
+        voucher: { ...voucher, status: "50" },
+        voucherPos: [row, { net: "1", isAsset: "1" }]
+      }
+    };
+    const { client, requests } = fixture(() => structuredClone(wire));
+    const result = await client.vouchers.create(purchase);
+    expect(result.data.voucher.id).toBe("8");
+    expect(result.data.positions).toStrictEqual([curated, { net: true, isAsset: true }]);
+    expect(result.objects).toEqual(wire.objects);
+    expect(result.json).toEqual(wire);
+    expect(result.raw.data).toEqual(wire);
+    expect(requests()).toEqual(["post /Voucher/Factory/saveVoucher"]);
+  });
+
+  it.each(["create", "listPositions"] as const)("reads only known net forms in %s", async (method) => {
+    const unknown = [null, "", " ", " Future ", "01", 2, []];
+    const nets = [true, 1, "1", "true", " TRUE ", false, 0, "0", "false", " False ", ...unknown];
+    const rows = [...nets.map((net) => ({ id: 1, voucher, net })), { id: 1, voucher }];
+    const wire = {
+      objects: method === "create"
+        ? { voucher: { ...voucher, status: "50" }, voucherPos: rows }
+        : rows
+    };
+    const { client, calls } = fixture(() => structuredClone(wire));
+    const result = method === "create"
+      ? await client.vouchers.create(purchase)
+      : await client.vouchers.listPositions(8);
+    const data = "positions" in result.data ? result.data.positions : result.data;
+    expect(data.slice(0, -1).map((row) => row.net)).toEqual([
+      ...Array<boolean>(5).fill(true), ...Array<boolean>(5).fill(false), ...unknown
+    ]);
+    expect(data.at(-1)).not.toHaveProperty("net");
+    expect(result.objects).toEqual(wire.objects);
+    expect(result.json).toEqual(wire);
+    expect(result.raw.data).toEqual(wire);
+    expect(calls).toHaveLength(1);
+  });
+
+  it.each([
+    { row: null, message: "invalid voucher position object" },
+    { row: { id: 0, voucher }, message: "no valid voucher position id" },
+    { row: { voucher }, message: "no valid voucher position id" },
+    { row: { objectName: null, id: 1, voucher }, message: 'expected "VoucherPos"' },
+    { row: { objectName: "InvoicePos", id: 1, voucher }, message: 'expected "VoucherPos"' },
+    { row: { id: 1, voucher: { ...voucher, objectName: "Order" } }, message: "Expected a parent Voucher" }
+  ])("still rejects the listed row $row", async ({ row, message }) => {
+    const { client } = fixture(() => ({ objects: [row] }));
+    await expect(client.vouchers.listPositions(8)).rejects.toThrow(message);
+  });
+
+  it("matches an embedded DATEV reference against expense guidance by unique id only", async () => {
+    const wire = { objects: [guide] };
+    const { client, calls, requests } = fixture((_, index) => index === 0
+      ? { objects: [{ id: "1", voucher, accountDatev }] }
+      : structuredClone(wire)
+    );
+    const positions = await client.vouchers.listPositions(8, { embed: ["accountDatev"] });
+    const guidance = await client.taxes.listGuidance({ scope: "expense" });
+    const row = positions.data[0]!;
+    expect(matchVoucherPositionGuidance(row, guidance.data)).toMatchObject({
+      matched: true,
+      guidance: { account: { id: 42, number: "0070", name: "Example" }, rules: [{ id: 9 }] }
+    });
+    expect(row.isAsset).toBeUndefined();
+    expect(matchVoucherPositionGuidance(row, [...guidance.data, ...guidance.data])).toEqual({
+      matched: false, reason: "ACCOUNT_AMBIGUOUS"
+    });
+    expect(matchVoucherPositionGuidance({ accountDatev: refs.accountDatev(70) }, guidance.data))
+      .toEqual({ matched: false, reason: "ACCOUNT_NOT_FOUND" });
+    for (const bad of [refs.accountingType(42), ...["4.2e1", "42x", "0", 1.5, 2 ** 53].map(
+      (id) => ({ ...accountDatev, id })
+    )]) {
+      expect(matchVoucherPositionGuidance({ accountDatev: bad }, guidance.data))
+        .toEqual({ matched: false, reason: "INVALID_ACCOUNT_DATEV" });
+    }
+    expect(requests()).toEqual(["get /VoucherPos", "get /ReceiptGuidance/forExpense"]);
+    expect(calls[0]?.params).toEqual({
+      "voucher[id]": 8, "voucher[objectName]": "Voucher", embed: ["accountDatev"]
+    });
+    expect(guidance.json).toEqual(wire);
+    expect(guidance.raw.data).toEqual(wire);
+  });
+
+  it("keeps legacy accounting types separate from DATEV guidance", async () => {
+    const accountingType = { id: 42, objectName: "AccountingType" };
+    const wire = { objects: [accountingType], total: "6" };
+    const { client, calls, requests } = fixture((_, index) => [
+      { objects: { version: "1.0" } }, wire,
+      { objects: [{ id: "1", voucher, accountingType, isAsset: "1" }] }
+    ][index]);
+    const profile = await client.taxes.getProfile();
+    expect(profile.data.bookkeepingSystem).toBe("1.0");
+    const page = { limit: 1, offset: 2, countAll: true };
+    const types = await client.vouchers.listAccountingTypes(page, requestOptions);
+    expect(types.data).toEqual([{ id: "42", objectName: "AccountingType" }]);
+    expect(types.pagination).toMatchObject({ returned: 1, total: 6, nextOffset: 3 });
+    expect(types.objects).toEqual(wire.objects);
+    expect(types.json).toEqual(wire);
+    expect(types.raw.data).toEqual(wire);
+    const positions = await client.vouchers.listPositions(8, { embed: ["accountingType"] });
+    expect(positions.data[0]?.isAsset).toBe(true);
+    expect(matchVoucherPositionGuidance(positions.data[0]!, [])).toEqual({
+      matched: false, reason: "NO_ACCOUNT_DATEV"
+    });
+    expect(requests()).toEqual([
+      "get /Tools/bookkeepingSystemVersion", "get /AccountingType", "get /VoucherPos"
+    ]);
+    expect(calls[1]?.params).toEqual(page);
+    expect(calls[1]?.timeout).toBe(1234);
+    expect(calls[1]?.headers.get("X-Version")).toBe("2.0");
+  });
+
+  it("rejects invalid legacy pagination and references", async () => {
+    const { client, calls } = fixture((_, index) => ({
+      objects: [index === 0 ? { id: 1, objectName: "AccountDatev" } : { id: 0 }]
+    }));
+    await expect(client.vouchers.listAccountingTypes({ limit: 0 }))
+      .rejects.toBeInstanceOf(SevdeskConfigurationError);
+    expect(calls).toHaveLength(0);
+    await expect(client.vouchers.listAccountingTypes()).rejects.toThrow("AccountingType");
+    await expect(client.vouchers.listAccountingTypes()).rejects.toThrow("accounting type id");
+  });
+
+  it("retries the legacy accounting type read without unsafe retries", async () => {
+    const { client, requests } = fixture((config, index) => {
+      if (index === 0) throw responseError(config, 503, {});
+      return { objects: [{ id: 1 }] };
+    }, false);
+    const types = await client.vouchers.listAccountingTypes();
+    expect(types.data).toEqual([{ id: "1", objectName: "AccountingType" }]);
+    expect(requests()).toEqual(["get /AccountingType", "get /AccountingType"]);
+  });
+
+  it.each([
+    { ...guide, accountDatevId: "1e2" },
+    { ...guide, allowedTaxRules: [...guide.allowedTaxRules, { ...guide.allowedTaxRules[0], id: 9 }] }
+  ])("rejects malformed or duplicate normalized guidance ids", async (row) => {
+    const { client } = fixture(() => ({ objects: [row] }));
+    await expect(client.taxes.listGuidance()).rejects.toBeInstanceOf(SevdeskResponseValidationError);
+  });
+
+  it.each([
+    { objects: [], reason: "ACCOUNT_NOT_FOUND" },
+    { objects: [guide, { ...guide, accountDatevId: 42 }], reason: "ACCOUNT_AMBIGUOUS" }
+  ])("keeps $reason as a typed compatibility failure", async ({ objects, reason }) => {
+    const { client } = fixture(() => ({ objects }));
+    const result = await client.taxes.checkVoucherCompatibility({
+      direction: "expense", account: refs.accountDatev(42),
+      taxRule: ExpenseTaxRule.DEDUCTIBLE_INPUT_TAX, taxRate: 19
+    });
+    expect(result.data).toMatchObject({ compatible: false, reasons: [reason] });
+    expect(result.data.guidance).toBeUndefined();
+  });
+
+  it.each([
+    { accountNumber: " 0070 ", compatible: true },
+    { accountNumber: "70", compatible: false },
+    { accountNumber: "Example", compatible: false }
+  ])("checks compatibility by exact account number $accountNumber", async (check) => {
+    const { client } = fixture(() => ({ objects: [guide] }));
+    const result = await client.taxes.checkVoucherCompatibility({
+      direction: "expense", account: { accountNumber: check.accountNumber },
+      taxRule: ExpenseTaxRule.DEDUCTIBLE_INPUT_TAX, taxRate: 19
+    });
+    expect(result.data.compatible).toBe(check.compatible);
+    expect(result.data.guidance?.account.id).toBe(check.compatible ? 42 : undefined);
+    expect(result.data.requested).toMatchObject({ accountNumber: check.accountNumber.trim() });
   });
 });
 

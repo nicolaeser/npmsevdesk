@@ -735,6 +735,17 @@ export interface NormalizedTaxGuidance {
   readonly receiptTypes: readonly string[];
 }
 
+export type VoucherPositionGuidanceMatch =
+  | { readonly matched: true; readonly guidance: NormalizedTaxGuidance }
+  | {
+      readonly matched: false;
+      readonly reason:
+        | "NO_ACCOUNT_DATEV"
+        | "INVALID_ACCOUNT_DATEV"
+        | "ACCOUNT_NOT_FOUND"
+        | "ACCOUNT_AMBIGUOUS";
+    };
+
 export type ReceiptGuideWire = components["schemas"]["ReceiptGuideDto"];
 export type TaxGuidanceResult = PaginatedSevdeskResult<
   ResultFor<operations["forAllAccounts"]>["json"],

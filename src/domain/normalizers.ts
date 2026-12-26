@@ -30,6 +30,7 @@ import type {
   SevdeskTagRelation,
   SevdeskTextTemplate,
   SevdeskVoucher,
+  SevdeskVoucherPosition,
   SemanticCode,
   SendSemanticCode
 } from "./models.js";
@@ -285,7 +286,7 @@ export function normalizeCreatedInvoice(
   }
   return {
     invoice: normalizeInvoice(value.invoice),
-    positions: optionalCollection(value.invoicePos, "invoice positions"),
+    positions: savedPositions(value.invoicePos),
     ...(value.filename === undefined ? {} : { filename: value.filename })
   };
 }
@@ -300,7 +301,7 @@ export function normalizeCreatedOrder(
   }
   return {
     order: normalizeOrder(value.order),
-    positions: optionalCollection(value.orderPos, "order positions")
+    positions: savedPositions(value.orderPos)
   };
 }
 
@@ -315,8 +316,40 @@ export function normalizeCreatedVoucher(
   }
   return {
     voucher: normalizeVoucher(value.voucher),
-    positions: optionalCollection(value.voucherPos, "voucher positions"),
+    positions: savedPositions(value.voucherPos).map(normalizeVoucherPosition),
     ...(value.filename === undefined ? {} : { filename: value.filename })
+  };
+}
+
+export function readVoucherPositionAsset(position: unknown): boolean | undefined {
+  if (
+    position === null ||
+    typeof position !== "object" ||
+    Array.isArray(position) ||
+    ("objectName" in position &&
+      position.objectName !== undefined &&
+      position.objectName !== "VoucherPos") ||
+    !("isAsset" in position) ||
+    !Object.hasOwn(position, "isAsset")
+  ) {
+    return undefined;
+  }
+  return parseBoolean(voucherFlag(position.isAsset));
+}
+
+function voucherFlag(value: unknown): unknown {
+  return typeof value === "string" ? value.trim().toLowerCase() : value;
+}
+
+export function normalizeVoucherPosition(value: SevdeskVoucherPosition): SevdeskVoucherPosition {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) return value;
+  const { isAsset: assetFlag, ...position } = value;
+  const net = parseBoolean(voucherFlag(position.net));
+  const isAsset = parseBoolean(voucherFlag(assetFlag));
+  return {
+    ...position,
+    ...(net === undefined ? {} : { net }),
+    ...(isAsset === undefined ? {} : { isAsset })
   };
 }
 
@@ -331,7 +364,7 @@ export function normalizeCreatedCreditNote(
   }
   return {
     creditNote: normalizeCreditNote(value.creditNote),
-    positions: optionalCollection(value.creditNotePos, "credit-note positions")
+    positions: savedPositions(value.creditNotePos)
   };
 }
 
@@ -490,9 +523,15 @@ function requireObjectName(
   }
 }
 
-function normalizeBoolean(value: unknown, field: string): boolean {
+function parseBoolean(value: unknown): boolean | undefined {
   if (value === true || value === 1 || value === "1" || value === "true") return true;
   if (value === false || value === 0 || value === "0" || value === "false") return false;
+  return undefined;
+}
+
+function normalizeBoolean(value: unknown, field: string): boolean {
+  const result = parseBoolean(value);
+  if (result !== undefined) return result;
   throw new SevdeskResponseValidationError(`sevdesk returned an invalid boolean for ${field}.`, {
     value
   });
@@ -558,9 +597,6 @@ function optionalReferenceId(value: unknown, field: string): unknown {
   return value.id;
 }
 
-function optionalCollection<TValue>(
-  value: readonly TValue[] | undefined,
-  resource: string
-): readonly TValue[] {
-  return value === undefined ? [] : requireCollection(value, resource);
+function savedPositions<TValue>(value: readonly TValue[] | undefined): readonly TValue[] {
+  return Array.isArray(value) ? value : [];
 }

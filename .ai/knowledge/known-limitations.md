@@ -1,8 +1,9 @@
 # Known limitations
 
 This document applies when planning package validation, dependency, or release work, relying on
-published repository context, using low-level VAT-ID evidence, cost centre contracts or
-e-invoice reference types, or reading document render responses.
+published repository context, using low-level VAT-ID evidence, cost centre contracts,
+e-invoice reference types, voucher asset flags or accounting types, or reading document render
+responses.
 These are verified current gaps, not approved conventions; the cited sources must be checked again
 before acting. An entry must be removed when its underlying gap is closed.
 
@@ -60,6 +61,24 @@ for collection GET, form-encoded POST and PUT, and per-ID DELETE. `get(id)` reso
 collection through `src/lookup/lookup.ts`. No GET by ID or server-side name filter is assumed.
 `test/cost-centres.test.ts` and `test/builders.test.ts` cover local request and response behavior.
 Live availability and persistence of extra fields have not been verified.
+
+## AccountingType is documented only in prose
+
+The vendor voucher description tells bookkeeping 1.0 clients to send GET requests to the
+`AccountingType` endpoint, but [the vendor YAML](https://api.sevdesk.de/openapi.yaml) has no path
+or response schema for it. `vouchers.listAccountingTypes` therefore uses `client.request()`,
+checks only the `id` and `objectName` of each row, and types all other fields as `unknown`.
+Live availability, pagination and returned fields have not been verified. Evidence:
+`src/bundles/vouchers.ts` and `test/positions-api.test.ts`.
+
+## Asset data is limited to a voucher position flag
+
+The vendor OpenAPI types `isAsset` on voucher positions as a boolean but shows the string `'false'`
+as its example, so `src/domain/normalizers.ts` accepts both forms. The document has no GWG
+(low-value asset) flag and no operation for an asset register. Its 2.0 notes say that a new voucher
+can no longer use an asset booking account without creating an asset, but not how to create one.
+The SDK must not derive asset status, depreciation or tax treatment.
+Evidence: [the vendor YAML](https://api.sevdesk.de/openapi.yaml) and `test/positions-api.test.ts`.
 
 ## E-invoice fields are only partly in the official OpenAPI
 

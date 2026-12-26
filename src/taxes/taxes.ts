@@ -8,7 +8,7 @@ import { SevdeskConfigurationError, SevdeskResponseValidationError } from "../ut
 import { mapPaginatedResultData, mapResultData } from "../utils/result.js";
 import { BookkeepingSystem } from "./constants.js";
 import { determineGermanDigitalService } from "./digital-service.js";
-import { normalizeGuidance } from "./guidance.js";
+import { matchGuidanceAccount, normalizeGuidance } from "./guidance.js";
 import {
   formatRateDate,
   isIsoCountryCode,
@@ -357,7 +357,7 @@ export class TaxesModule {
     if (accountNumber !== undefined && !accountNumber) {
       throw new SevdeskConfigurationError("accountNumber cannot be empty.");
     }
-    const matches = guidanceResult.data.filter((entry) =>
+    const match = matchGuidanceAccount(guidanceResult.data, (entry) =>
       accountId === undefined
         ? entry.account.number === accountNumber
         : entry.account.id === accountId
@@ -369,26 +369,14 @@ export class TaxesModule {
       taxRule,
       taxRate: input.taxRate
     } as const;
-    if (matches.length === 0) {
+    if (!match.matched) {
       return mapResultData(guidanceResult, {
         compatible: false,
-        reasons: ["ACCOUNT_NOT_FOUND"],
+        reasons: [match.reason],
         requested
       });
     }
-    if (matches.length > 1) {
-      return mapResultData(guidanceResult, {
-        compatible: false,
-        reasons: ["ACCOUNT_AMBIGUOUS"],
-        requested
-      });
-    }
-    const guidance = matches[0];
-    if (guidance === undefined) {
-      throw new SevdeskResponseValidationError("ReceiptGuidance matching failed unexpectedly.", {
-        value: guidanceResult.json
-      });
-    }
+    const { guidance } = match;
     const receiptType = input.direction.toUpperCase();
     const rule = guidance.rules.find((candidate) => candidate.id === taxRule);
     const reasons: VoucherTaxCheckFailureReason[] = [];

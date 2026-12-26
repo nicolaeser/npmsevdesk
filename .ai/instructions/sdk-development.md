@@ -59,10 +59,14 @@ with typed references and enums, and keep `client.request()` only for ungenerate
   `INV-2024-0001` must pass through unchanged and must not be sent as
   `invoiceType`. [Tenant identifiers](../knowledge/tenant-identifiers.md)
   records this split.
-- Curated reads and Factory creates may normalize only `result.data` after checking the identity,
-  collection, status, and coded fields they rely on. They must preserve wire evidence in
-  `result.objects`, `result.json`, and `result.raw`; documentation must not describe this boundary
-  checking as exhaustive runtime validation.
+- Curated reads and Factory creates may normalize only `result.data`. Reads must check the
+  identity, collection, status, and coded fields they rely on. Factory creates must check these
+  only on the saved document itself. They must preserve wire evidence in `result.objects`,
+  `result.json`, and `result.raw`; documentation must not describe this boundary checking as
+  exhaustive runtime validation.
+- A Factory create must not reject because of its returned positions. The document is already
+  saved, and losing its ID can lead to a duplicate. A missing or non-array position list must
+  become `[]`, and an unrecognized position row must not cause an error.
 - Status must remain the top-level correlated `{ status, statusCode, statusKnown }` union. Other
   coded fields must use the correlated `result.data.semantic.<field>.{ name, code, known }`
   discriminant. Unknown server values must preserve the wire code and use `"UNKNOWN"`.

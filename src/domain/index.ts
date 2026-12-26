@@ -4,6 +4,7 @@ export {
   normalizeInvoice,
   normalizeOrder,
   normalizeVoucher,
+  readVoucherPositionAsset,
   normalizePart,
   normalizeCreditNote,
   normalizeCreatedInvoice,

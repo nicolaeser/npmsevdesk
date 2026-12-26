@@ -42,6 +42,28 @@ Prefer `exports.datevCsv()` over the deprecated synchronous `exports.legacyDatev
 
 Curated `result.data` is the normalized view. `objects`, `json`, and `raw` stay wire-shaped. Status is `{ status, statusCode, statusKnown }`. Other coded fields live under `semantic.<field>`.
 
+## Voucher positions and assets
+
+Read `position.isAsset` from `result.data` after `vouchers.listPositions(id)` or from `result.data.positions` after `vouchers.create(...)`. Check for `true`, `false` or `undefined` (missing or unrecognized). `net` becomes a boolean too, but an unrecognized value stays as sevdesk sent it. When upgrading from 0.5.0, replace comparisons of either field with `"1"` or `"0"`. For a raw row, use `readVoucherPositionAsset(row)` from `npmsevdesk`. It accepts booleans, 1/0 and their string forms, including `"false"`. Never use `Boolean(row.isAsset)` on wire data. Factory inputs take booleans.
+
+For a bookkeeping 2.0 expense voucher, reuse the tenant's ReceiptGuidance across positions.
+
+```ts
+import { matchVoucherPositionGuidance } from "npmsevdesk";
+
+const guidance = await client.taxes.listGuidance({ scope: "expense" });
+const page = await client.vouchers.listPositions(voucherId, { embed: ["accountDatev"] });
+const lines = page.data.map((position) => ({
+  id: position.id,
+  isAsset: position.isAsset,
+  match: matchVoucherPositionGuidance(position, guidance.data)
+}));
+```
+
+Only a unique `accountDatev.id` match yields `match.guidance`, including the account number, name when available, and allowed tax rules. Otherwise inspect `match.reason`. Use `client.taxes.getProfile()` to identify the bookkeeping system. For 1.0, embed `accountingType`. The [sevdesk OpenAPI](https://api.sevdesk.de/openapi.yaml) mentions GET `AccountingType` in the voucher description without a response schema. `client.vouchers.listAccountingTypes()` checks the reference identity and leaves additional fields typed as `unknown`.
+
+The flag records whether sevdesk treats the position as a depreciable asset. The OpenAPI defines no GWG (low-value asset) flag or dedicated asset register operation. Account guidance alone cannot establish asset status, depreciation or tax treatment.
+
 ## Cost centres
 
 Use `client.costCentres.list()` for a page and `client.costCentres.get(id)` for one cost centre. Exact matches scan all pages. Keep the tenant's number as a string, including leading zeros.
@@ -72,7 +94,11 @@ For e-invoices, `einvoiceReference` sets which reference the number in `customer
 
 ## Writes
 
-Creating, sending, booking, deleting, and similar calls change sevdesk. Draft changes check the requested ID and document status. `creditNotes.sendByPrinting(id, { confirm: true })` changes the send state and returns a PDF. Use `creditNotes.getPdf(id)` to download a copy without marking it as sent. Use a disposable tenant for experiments. Invoice finalization and contact create are multi-request workflows, not transactions.
+Creating, sending, booking, deleting, and similar calls change sevdesk. Draft changes check the requested ID and document status. `creditNotes.sendByPrinting(id, { confirm: true })` changes the send state and returns a PDF. Use `creditNotes.getPdf(id)` to download a copy without marking it as sent. Use a disposable tenant for experiments.
+
+After `create`, `result.data.positions` is also empty when sevdesk returns no usable position list. The document was still saved, so check `result.objects` instead of creating it again.
+
+Invoice finalization and contact create are multi-request workflows, not transactions.
 
 ## Examples
 
@@ -90,6 +116,7 @@ Copy-paste programs live in `examples/`. They compile against the public package
 - `17-positions.ts` — positions, order discounts, related objects and draft position changes
 - `18-documents-and-rules.ts` — document filters and private transaction rules
 - `19-document-actions.ts` — partial payments, credit note printing and draft deletion
+- `20-voucher-position-assets.ts` — asset flags, all position pages and bookkeeping 1.0/2.0 account guidance
 
 ## Requirements
 
