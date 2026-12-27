@@ -16,6 +16,17 @@ Version 0.7 requires Node.js 26 or newer. Upgrade your development, CI and produ
 - Review [response types](#reading-responses) for amounts, tax rule IDs, credit notes and DATEV progress. Check that a voucher position's `net` value is a boolean before using it.
 - Move any declared filters from `extraQuery` to `query`. Duplicate filter names now fail before the request.
 
+## Changes in 0.7.3
+
+Live checks against a tenant with bookkeeping system 2.0 found these errors. Update if you use exports, reports or DATEV jobs.
+
+- **Date filters.** `exports.*` and `reports.*` passed dates through unchanged. For most of these endpoints sevdesk then answers with status 200 and an empty file. The SDK now always sends Unix seconds. See [dates](#dates).
+- **ZIP exports.** `exports.voucherZip` and `exports.invoiceZip` returned no content. They now return the complete file. `download: true` also works for CSV exports and reports.
+- **Reports.** `reports.vouchers` failed without a `view`. All three document reports now use `"all"` by default.
+- **DATEV.** `exports.datevCsv` and `exports.datevXml` now use POST, because sevdesk rejects the documented GET. `exports.progress` accepts fractional values. `exports.downloadHash` returns `{ progressHash }` and `exports.jobDownloadInfo` returns a single object, as sevdesk sends them.
+- **New.** `vouchers.downloadDocument(id)`, `documents.download(id)`, `exports.getConfig(sevClientId)` and the tax rules 15, 16 and 22.
+- **Stricter checks.** Exports and reports reject invalid dates, reversed ranges and responses without a file. Before, they returned an empty result.
+
 ## Quick start
 
 Send the API token in `Authorization` as-is. Do not add `Bearer`. Use HTTPS.
@@ -46,7 +57,7 @@ client.dispose();
 - `client.raw.<resource>.<operationId>({ path, query, body })` for one generated OpenAPI call. Keep that envelope; do not flatten it.
 - `client.request()` only for an endpoint that is not generated.
 
-Prefer `exports.datevCsv()` over the deprecated synchronous `exports.legacyDatevCsv()`. The raw `invoice.updateStatus` operation is deprecated because sevdesk has announced removal of `changeStatus`. Use the invoice action that matches your intent, such as `book`, `markAsSent` or `resetToDraft`.
+Use `exports.datevCsv()` for DATEV. `exports.legacyDatevCsv()` is no longer available on the server: sevdesk removed `GET /Export/datevCSV` and answers with 404, which raises `SevdeskNotFoundError`. The raw `invoice.updateStatus` operation is deprecated because sevdesk has announced removal of `changeStatus`. Use the invoice action that matches your intent, such as `book`, `markAsSent` or `resetToDraft`.
 
 Use `query` for declared parameters. Reserve `extraQuery` for additional filters. For example, an invoice query with a `contact` filter cannot also set `extraQuery["contact[id]"]`. The client checks reserved names even when you omit the typed filter.
 
@@ -60,7 +71,7 @@ Curated `result.data` is the normalized view. `objects`, `json` and `raw` retain
 - Document `taxRule.id` can be a number or a documented string ID. Use `semantic.taxRule` for the numeric rule code and its name. The curated builders still send numeric IDs.
 - Check accounts and transactions retain their optional wire `status` for compatibility. When present, pass it to `normalizeCheckAccountStatus` or `normalizeTransactionStatus` from `npmsevdesk` for the same three fields. For example, `"100"` means `ACTIVE` for an account and `CREATED` for a transaction. See `examples/14-remaining-curated.ts`.
 - Transaction `amount` and contact `defaultDiscountAmount` are optional numbers in curated data. Raw responses can contain numbers or decimal strings. A contact discount of `null` stays in the wire response and is omitted from curated data. An explicit zero remains zero. Use the original decimal string when exact decimal arithmetic is required. Invalid amounts raise `SevdeskResponseValidationError`.
-- `client.exports.progress(hash)` returns an array of progress states or a single state with `current` and `total`. Use `Array.isArray(result.data)` to distinguish the two forms. See `examples/14-remaining-curated.ts`.
+- `client.exports.progress(hash)` returns an array of progress states or a single state with `current` and `total`. Live responses contained a single state with fractional values. Use `Array.isArray(result.data)` to distinguish the two forms. See `examples/14-remaining-curated.ts`.
 - An omitted optional `objects` array on a raw read gives `undefined` in `data` and `objects`. Curated collection reads require an array. A raw `updatecreditNote` response can contain a single credit note or wrap an array in `objects`. Check `Array.isArray(result.data)` before using array methods.
 
 ## Pagination
@@ -170,6 +181,84 @@ For e-invoices, `einvoiceReference` sets which reference the number in `customer
 - **File names of drafts** can be just `.pdf`, as observed for a draft credit note. The SDK returns the name unchanged, so choose your own before saving the file.
 - **Raw calls.** Omit `download` from `invoiceGetPdf`, `creditNoteGetPdf` and `orderGetPdf`, and set `preventSendBy: true` yourself. With `download`, the client decodes the binary PDF as text, which damages the file beyond repair. Without it, read `mimetype` and `base64Encoded` from the raw envelope. The types also keep the OpenAPI spellings `mimeType` and `base64encoded` for compatibility, but sevdesk did not send them in live checks of all three endpoints. Curated results always use `mimeType` and `base64Encoded`.
 
+## Exports and reports
+
+`client.exports` creates CSV and ZIP files, `client.reports` creates PDF lists. Both return the file name, MIME type and Base64 content in `result.data`. Pass it to `fileEnvelopeBytes` to get the bytes.
+
+```ts
+import { fileEnvelopeBytes } from "npmsevdesk";
+
+const zip = await client.exports.voucherZip({
+  filter: { startDate: "2026-12-01", endDate: "2026-12-31" }
+});
+const bytes = fileEnvelopeBytes(zip.data);
+```
+
+- **ZIP files.** `voucherZip` and `invoiceZip` always send `download=true`, whatever `download` you pass, because sevdesk returns no content otherwise. Without a match the ZIP contains only `readme.txt`.
+- **`download: true`** makes sevdesk send the bare file for CSV exports and reports. The SDK converts it to the same envelope in `data`, `objects`, `json` and `raw.data`. The original content type stays in `result.raw.headers`.
+- **Report views.** `view` defaults to `"all"` for vouchers, invoices and orders. Contact reports have no view.
+- **Slow lists.** In live checks, `exports.vouchers` and `exports.invoices` sometimes sent nothing within 15 seconds once the range contained documents. Set a longer `timeoutMs`, or use the report or the ZIP for the same range.
+- **Raw calls.** Pass Unix seconds yourself. Raw calls decode a bare file as text, which damages ZIP and PDF files, so use the curated methods for them. `raw.report.reportVoucher` needs `extraQuery: { view: "all" }`.
+
+### Dates
+
+`startDate`, `endDate`, `startPayDate` and `endPayDate` accept these forms:
+
+| Input | Meaning |
+| --- | --- |
+| `"2026-12-31"` or `"31.12.2026"` | The whole calendar day in Germany: a start is 00:00:00, an end is 23:59:59 |
+| `"2026-12-31T23:59:59+01:00"` | Exactly this moment. The offset or `Z` is required |
+| `Date` | Exactly this moment |
+| `1798757999` | Unix seconds. Milliseconds are rejected |
+
+sevdesk compares to the second, and vouchers are dated midnight German time. `new Date("2026-12-01")` is midnight UTC, so it is one hour too late for vouchers of that day. Use the string form for whole days.
+
+### DATEV jobs
+
+DATEV exports run as a job. `examples/14-remaining-curated.ts` contains the complete flow.
+
+1. Check `exports.getConfig(sevClientId)`. The ID is in the `sevClient` field of your records. If `accountantNumber` or `accountantClientNumber` is empty, set both with `exports.updateConfig`. Otherwise the job fails with status 500 and `Call to a member function getIso() on null`.
+2. Start the job once with `exports.datevCsv` or `exports.datevXml`. `data` is the job ID. The SDK never repeats this call, because each one creates another job.
+3. Optionally read the progress with `exports.downloadHash(jobId)` and `exports.progress(progressHash)`. `current` runs from 0 to 100. Stop if `failure` is `true`.
+4. Read the link with `exports.jobDownloadInfo(jobId)`. Until the file is ready, sevdesk answers with 404, which raises `SevdeskNotFoundError`.
+
+The link points to a storage server outside the sevdesk API. Load it with a separate HTTP client so that your API token is not sent there.
+
+The [sevdesk OpenAPI](https://api.sevdesk.de/openapi.yaml) documents GET for both job routes. In `operationCatalog` from `npmsevdesk/raw` they have `method: "POST"` and `documentedMethod: "GET"`. To compare the catalog with the OpenAPI file, use `documentedMethod ?? method`. The entry for the discontinued `datevCSV` route has `removed: true`.
+
+## Receipt files
+
+`vouchers.downloadDocument(voucherId)` loads the file attached to a voucher, and `documents.download(documentId)` loads a file by its own ID, for example from `voucher.document`. Both return the envelope described above. sevdesk names the file by its hash and sends no MIME type, so `mimeType` is missing. A voucher without a file raises `SevdeskResponseValidationError`.
+
+`documents.list()` does not include receipt files. See `examples/18-documents-and-rules.ts`.
+
+## Booking payments
+
+`vouchers.book`, `invoices.book`, `creditNotes.book` and `payments.book` send `amount` exactly as given. A wrong sign does not cause an error. The document then stays partially paid (status 750) with the wrong `paidAmount`.
+
+| Payment | Sign of `amount` |
+| --- | --- |
+| With `checkAccountTransaction` | The sign of the transaction. An expense of 119 paid by a transaction of -119 needs `-119` |
+| Expense voucher without a transaction, such as cash or a clearing account | Positive |
+| Credit note to a customer without a transaction | Negative |
+
+`BookingType.PARTIAL` (`"N"`) works for full, remaining and collective payments. The SDK default is `FULL_PAYMENT`. sevdesk rejects it with 422 and `not bookable with given payment information` if the transaction is larger than the document or a cash payment was already booked. See `bookVoucherFromTransaction` in `examples/19-document-actions.ts`.
+
+## Tax rules for vouchers
+
+ReceiptGuidance also lists rules that the OpenAPI does not document. All of them allow only 0 %.
+
+| Rule | sevdesk name | Constant | Use |
+| --- | --- | --- | --- |
+| 15 | `NICHT_STEUERBAR_TAX` | `VoucherSalesTaxRule.NON_TAXABLE_TAX` | Revenue vouchers |
+| 16 | `NICHT_STEUERBAR_EXPENSE` | `ExpenseTaxRule.NON_TAXABLE_EXPENSE` | Expense vouchers |
+| 22 | `NICHT_STEUERBAR_REVENUE` | `VoucherSalesTaxRule.NON_TAXABLE_REVENUE` | Revenue vouchers |
+
+Pass them to `taxes.manual.expense` or `taxes.manual.voucherRevenue`. Rule 21 (`REV_CHARGE_13B_1_USTG`) is `SalesTaxRule.REVERSE_CHARGE_18B`. The curated voucher methods still reject it, because the OpenAPI excludes it for vouchers.
+
+- **Rule 10** (`NON_DEDUCTIBLE_EXPENSE`) is rejected with 422 in a tenant with regular taxation.
+- **Rules 8, 12, 13 and 14** allow only 0 %. For rule 8 the OpenAPI also documents 7 % and 19 %, so the SDK does not block these rates. Check them with `client.taxes.checkVoucherCompatibility()`.
+
 ## Writes
 
 Creating, sending, booking, deleting, and similar calls change sevdesk. Draft changes check the requested ID and document status. `creditNotes.sendByPrinting(id, { confirm: true })` changes the send state and returns a PDF. Use `creditNotes.getPdf(id)` to download a copy without marking it as sent. Use a disposable tenant for experiments.
@@ -188,12 +277,12 @@ Copy-paste programs live in `examples/`. They compile against the public package
 - `08-tax-resolution-and-json.ts` — sale tax plans
 - `12-tenant-identifiers.ts` — custom numbers vs `"RE"`, e-invoice reference, mail, and credit-note flag
 - `13-sequences-users-and-dates.ts` — next numbers, users, dates, invoice positions
-- `14-remaining-curated.ts` — check accounts, transactions, tags, text templates, exports, reports
+- `14-remaining-curated.ts` — check accounts, transactions, tags, text templates, exports, reports, DATEV jobs
 - `15-cost-centres.ts` — list, exact lookup, assignment and cost centre management
 - `16-contact-api.ts` — custom field searches and definitions, accounting details and contact lists
 - `17-positions.ts` — positions, order discounts, related objects and draft position changes
-- `18-documents-and-rules.ts` — document filters and private transaction rules
-- `19-document-actions.ts` — partial payments, credit note printing and draft deletion
+- `18-documents-and-rules.ts` — document filters, receipt files and private transaction rules
+- `19-document-actions.ts` — partial payments, credit note printing, draft deletion and booking a voucher with its bank transaction
 - `20-voucher-position-assets.ts` — asset flags, all position pages and bookkeeping 1.0/2.0 account guidance
 
 ## Requirements

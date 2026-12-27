@@ -168,6 +168,9 @@ export interface paths {
   "/SevClient/{SevClientId}/updateExportConfig": {
     put: operations["updateExportConfig"];
   };
+  "/SevClient/{SevClientId}/getExportConfig": {
+    get: operations["getExportConfig"];
+  };
   "/Export/datevCSV": {
     get: operations["exportDatevDepricated"];
   };
@@ -348,6 +351,9 @@ export interface paths {
     get: operations["getVoucherById"];
     put: operations["updateVoucher"];
   };
+  "/Voucher/{voucherId}/downloadDocument": {
+    get: operations["voucherDownloadDocument"];
+  };
   "/Voucher/{voucherId}/enshrine": {
     put: operations["voucherEnshrine"];
   };
@@ -406,6 +412,9 @@ export interface paths {
   };
   "/Document": {
     get: operations["getDocuments"];
+  };
+  "/Document/{documentId}/download": {
+    get: operations["downloadDocument"];
   };
   "/Invoice/{invoiceId}/changeStatus": {
     put: operations["updateStatus"];
@@ -1328,8 +1337,12 @@ export interface components {
     Export_Progress_Data: {
       current?: number;
       total?: number;
+      percent?: number;
+      errors?: unknown[];
+      failure?: boolean;
     };
     Export_Job_Download_Info: {
+      jobId?: string;
       filename?: string;
       link?: string;
       linkExpireDate?: string;
@@ -4950,6 +4963,40 @@ export interface operations {
       };
     };
   };
+  getExportConfig: {
+    parameters: {
+      path: {
+        SevClientId: number;
+      };
+    };
+    responses: {
+      200: {
+        content: {
+          "application/json": {
+            objects?: {
+              accountantNumber: string;
+              accountantClientNumber: string;
+              accountingYearBegin: string | null;
+              latestTriggeredExport?: string | null;
+              exportInformation?: unknown;
+            } | null;
+          };
+        };
+      };
+      400: {
+        content: never;
+      };
+      401: {
+        content: never;
+      };
+      404: {
+        content: never;
+      };
+      500: {
+        content: never;
+      };
+    };
+  };
   updateExportConfig: {
     parameters: {
       path: {
@@ -5036,6 +5083,13 @@ export interface operations {
           };
         };
       };
+      201: {
+        content: {
+          "application/json": {
+            objects?: string;
+          };
+        };
+      };
       400: {
         content: never;
       };
@@ -5070,6 +5124,13 @@ export interface operations {
           };
         };
       };
+      201: {
+        content: {
+          "application/json": {
+            objects?: string;
+          };
+        };
+      };
       400: {
         content: never;
       };
@@ -5094,7 +5155,9 @@ export interface operations {
       200: {
         content: {
           "application/json": {
-            objects?: components["schemas"]["Export_Progress_Data"][];
+            objects?:
+              | components["schemas"]["Export_Progress_Data"][]
+              | { progressHash: string };
           };
         };
       };
@@ -5121,7 +5184,7 @@ export interface operations {
           "application/json": {
             objects?:
               | components["schemas"]["Export_Progress_Data"][]
-              | Required<components["schemas"]["Export_Progress_Data"]>;
+              | (components["schemas"]["Export_Progress_Data"] & { current: number; total: number });
           };
         };
       };
@@ -5146,7 +5209,9 @@ export interface operations {
       200: {
         content: {
           "application/json": {
-            objects?: components["schemas"]["Export_Job_Download_Info"][];
+            objects?:
+              | components["schemas"]["Export_Job_Download_Info"][]
+              | components["schemas"]["Export_Job_Download_Info"];
           };
         };
       };
@@ -5171,8 +5236,8 @@ export interface operations {
           objectName: "SevQuery";
           filter?: {
             invoiceType?: ("Re" | "SR" | "TR" | "AR" | "ER" | "WKR" | "MA")[];
-            startDate?: string;
-            endDate?: string;
+            startDate?: number | string;
+            endDate?: number | string;
             contact?: {
               id: number;
               objectName: "Contact";
@@ -5220,8 +5285,8 @@ export interface operations {
           objectName: "SevQuery";
           filter?: {
             invoiceType?: ("Re" | "SR" | "TR" | "AR" | "ER" | "WKR" | "MA")[];
-            startDate?: string;
-            endDate?: string;
+            startDate?: number | string;
+            endDate?: number | string;
             contact?: {
               id: number;
               objectName: "Contact";
@@ -5268,8 +5333,8 @@ export interface operations {
           modelName: "CreditNote";
           objectName: "SevQuery";
           filter?: {
-            startDate?: string;
-            endDate?: string;
+            startDate?: number | string;
+            endDate?: number | string;
             contact?: {
               id: number;
               objectName: "Contact";
@@ -5316,10 +5381,10 @@ export interface operations {
           modelName: "Voucher";
           objectName: "SevQuery";
           filter?: {
-            startDate?: string;
-            endDate?: string;
-            startPayDate?: string;
-            endPayDate?: string;
+            startDate?: number | string;
+            endDate?: number | string;
+            startPayDate?: number | string;
+            endPayDate?: number | string;
             contact?: {
               id: number;
               objectName: "Contact";
@@ -5366,8 +5431,8 @@ export interface operations {
           filter?: {
             paymtPurpose?: string;
             name?: string;
-            startDate?: string;
-            endDate?: string;
+            startDate?: number | string;
+            endDate?: number | string;
             startAmount?: number;
             endAmount?: number;
             checkAccount?: {
@@ -5414,10 +5479,10 @@ export interface operations {
           modelName: "Voucher";
           objectName: "SevQuery";
           filter?: {
-            startDate?: string;
-            endDate?: string;
-            startPayDate?: string;
-            endPayDate?: string;
+            startDate?: number | string;
+            endDate?: number | string;
+            startPayDate?: number | string;
+            endPayDate?: number | string;
             contact?: {
               id: number;
               objectName: "Contact";
@@ -7125,6 +7190,39 @@ export interface operations {
       };
     };
   };
+  voucherDownloadDocument: {
+    parameters: {
+      path: {
+        voucherId: number;
+      };
+    };
+    responses: {
+      200: {
+        content: {
+          "application/json": {
+            objects?: {
+              filename?: string;
+              mimetype?: string | null;
+              base64Encoded?: boolean;
+              content?: string | null;
+            } | null;
+          };
+        };
+      };
+      400: {
+        content: never;
+      };
+      401: {
+        content: never;
+      };
+      404: {
+        content: never;
+      };
+      500: {
+        content: never;
+      };
+    };
+  };
   getVoucherById: {
     parameters: {
       path: {
@@ -7469,8 +7567,8 @@ export interface operations {
           objectName: "SevQuery";
           filter?: {
             invoiceType?: ("Re" | "SR" | "TR" | "AR" | "ER" | "WKR" | "MA")[];
-            startDate?: string;
-            endDate?: string;
+            startDate?: number | string;
+            endDate?: number | string;
             contact?: {
               id: number;
               objectName: "Contact";
@@ -7519,8 +7617,8 @@ export interface operations {
           objectName: "SevQuery";
           filter?: {
             orderType?: "AN" | "AB" | "LI";
-            startDate?: string;
-            endDate?: string;
+            startDate?: number | string;
+            endDate?: number | string;
             contact?: {
               id: number;
               objectName: "Contact";
@@ -7615,10 +7713,10 @@ export interface operations {
           modelName: "Voucher";
           objectName: "SevQuery";
           filter?: {
-            startDate?: string;
-            endDate?: string;
-            startPayDate?: string;
-            endPayDate?: string;
+            startDate?: number | string;
+            endDate?: number | string;
+            startPayDate?: number | string;
+            endPayDate?: number | string;
             contact?: {
               id: number;
               objectName: "Contact";
@@ -7843,6 +7941,39 @@ export interface operations {
         content: never;
       };
       401: {
+        content: never;
+      };
+      500: {
+        content: never;
+      };
+    };
+  };
+  downloadDocument: {
+    parameters: {
+      path: {
+        documentId: number;
+      };
+    };
+    responses: {
+      200: {
+        content: {
+          "application/json": {
+            objects?: {
+              filename?: string;
+              mimetype?: string | null;
+              base64Encoded?: boolean;
+              content?: string | null;
+            } | null;
+          };
+        };
+      };
+      400: {
+        content: never;
+      };
+      401: {
+        content: never;
+      };
+      404: {
         content: never;
       };
       500: {

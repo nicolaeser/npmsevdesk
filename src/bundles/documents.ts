@@ -4,11 +4,12 @@ import type { PaginatedDomainResult } from "../domain/results.js";
 import { normalizeStatus, type NormalizedStatus } from "../domain/status.js";
 import { DocumentStatus } from "../enums/domain-enums.js";
 import type { components } from "../types/openapi.js";
-import type { SevdeskReference } from "../types/references.js";
+import type { SevdeskIdInput, SevdeskReference } from "../types/references.js";
 import { SevdeskConfigurationError } from "../utils/errors.js";
 import { mapPaginatedResultData } from "../utils/result.js";
 import type { EmbedInput } from "./embed.js";
-import { asRequest, pageQueryWithEmbed, wireReference } from "./internal.js";
+import { mapFileResult } from "./export-queries.js";
+import { asRequest, numericId, pageQueryWithEmbed, wireReference } from "./internal.js";
 import type { CuratedRequestOptions, PageOptions } from "./types.js";
 
 type DocumentWire = components["schemas"]["Model_DocumentResponse"];
@@ -58,6 +59,17 @@ export class DocumentsBundle {
     return mapPaginatedResultData(
       result,
       requireCollection(result.data, "document").map(normalizeDocument)
+    );
+  }
+  public download(documentId: SevdeskIdInput, requestOptions?: CuratedRequestOptions) {
+    return mapFileResult(
+      this.client.raw.document.downloadDocument(
+        asRequest<"downloadDocument">(
+          { path: { documentId: numericId(documentId, "document") } },
+          requestOptions
+        )
+      ),
+      "sevdesk returned no file for this document."
     );
   }
 }

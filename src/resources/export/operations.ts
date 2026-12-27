@@ -58,6 +58,11 @@ export class ExportResource extends BaseResource {
   ): Promise<ResultFor<operations["generateDownloadHash"]>> {
     return this.call("generateDownloadHash", request);
   }
+  getExportConfig(
+    request: RequestFor<operations["getExportConfig"]>
+  ): Promise<ResultFor<operations["getExportConfig"]>> {
+    return this.call("getExportConfig", request);
+  }
   getProgress(
     request: RequestFor<operations["getProgress"]>
   ): Promise<ResultFor<operations["getProgress"]>> {

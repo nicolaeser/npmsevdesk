@@ -52,8 +52,12 @@ expectTypeOf<NonNullable<VoucherFactoryPayload["voucher"]["taxRule"]>["id"]>().t
 
 expectTypeOf<Transaction["amount"]>().toEqualTypeOf<string | number | undefined>();
 expectTypeOf<Contact["defaultDiscountAmount"]>().toEqualTypeOf<string | number | null | undefined>();
-expectTypeOf<OperationData<"getProgress">>().toEqualTypeOf<Progress[] | Required<Progress> | undefined>();
-expectTypeOf<OperationData<"generateDownloadHash">>().toEqualTypeOf<Progress[] | undefined>();
+expectTypeOf<OperationData<"getProgress">>().toEqualTypeOf<
+  Progress[] | (Progress & { current: number; total: number }) | undefined
+>();
+expectTypeOf<OperationData<"generateDownloadHash">>().toEqualTypeOf<
+  Progress[] | { progressHash: string } | undefined
+>();
 expectTypeOf<SevdeskTransaction["amount"]>().toEqualTypeOf<number | undefined>();
 expectTypeOf<SevdeskContact["defaultDiscountAmount"]>().toEqualTypeOf<number | undefined>();
 expectTypeOf<SevdeskVoucherPosition["net"]>().toBeUnknown();

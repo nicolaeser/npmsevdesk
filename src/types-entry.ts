@@ -129,7 +129,7 @@ export type * from "./bundles/positions.js";
 export type * from "./bundles/private-transaction-rules.js";
 export type { AccountingTypeListOptions, AccountingTypeListResult } from "./bundles/vouchers.js";
 export type { CuratedRequestOptions } from "./bundles/types.js";
-export type { SevdeskTimestamp } from "./utils/date.js";
+export type { SevdeskDateInput, SevdeskTimestamp } from "./utils/date.js";
 export type { SevdeskDiagnosticOptions, SevdeskRequestContext } from "./utils/errors.js";
 export type {
   FetchAllResult,

@@ -486,6 +486,15 @@ export class CreditNotesBundle {
       throw context.error(error);
     }
   }
+  /**
+   * With a linked `checkAccountTransaction`, `amount` must carry the sign of that transaction.
+   * Without a transaction, for example on a cash or clearing account, a credit note to a customer
+   * needs a negative amount as well. A positive amount leaves it partially paid (status 750).
+   *
+   * `BookingType.PARTIAL` (`"N"`) covers full, remaining and collective payments. sevdesk rejects
+   * `FULL_PAYMENT` with 422 if the transaction exceeds the credit note or a cash payment was
+   * already booked. The SDK sends the amount unchanged.
+   */
   public book(
     creditNoteId: SevdeskIdInput,
     booking: BookingInput,

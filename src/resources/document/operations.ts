@@ -8,4 +8,9 @@ export class DocumentResource extends BaseResource {
   ): Promise<ResultFor<operations["getDocuments"]>> {
     return this.call("getDocuments", request);
   }
+  downloadDocument(
+    request: RequestFor<operations["downloadDocument"]>
+  ): Promise<ResultFor<operations["downloadDocument"]>> {
+    return this.call("downloadDocument", request);
+  }
 }

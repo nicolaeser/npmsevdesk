@@ -32,6 +32,7 @@ import { validateSevdeskDateString } from "../utils/validation.js";
 import type { components } from "../types/openapi.js";
 import { buildVoucherBookingPayload, buildVoucherPayload } from "./builders.js";
 import type { VoucherEmbedInput } from "./embed.js";
+import { mapFileResult } from "./export-queries.js";
 import { voucherListQuery } from "./filters.js";
 import {
   requirePositionOwner,
@@ -297,6 +298,17 @@ export class VouchersBundle {
       throw context.error(error, { partial });
     }
   }
+  public downloadDocument(voucherId: SevdeskIdInput, requestOptions?: CuratedRequestOptions) {
+    return mapFileResult(
+      this.client.raw.voucher.voucherDownloadDocument(
+        asRequest<"voucherDownloadDocument">(
+          { path: { voucherId: numericId(voucherId, "voucher") } },
+          requestOptions
+        )
+      ),
+      "sevdesk returned no file for this voucher."
+    );
+  }
   public async uploadAttachment(
     file: BinaryUpload,
     requestOptions?: CuratedRequestOptions
@@ -443,6 +455,16 @@ export class VouchersBundle {
       });
     }
   }
+  /**
+   * With a linked `checkAccountTransaction`, `amount` must carry the sign of that transaction.
+   * An expense of 119 paid by a transaction of -119 needs `amount: -119`. A positive amount leaves
+   * the voucher partially paid (status 750) with a negative `paidAmount`. Without a transaction,
+   * for example on a cash or clearing account, an expense voucher takes a positive amount.
+   *
+   * `BookingType.PARTIAL` (`"N"`) covers full, remaining and collective payments. sevdesk rejects
+   * `FULL_PAYMENT` with 422 if the transaction exceeds the voucher or a cash payment was already
+   * booked. The SDK sends the amount unchanged.
+   */
   public book(
     voucherId: SevdeskIdInput,
     booking: VoucherBookingInput,

@@ -94,13 +94,8 @@ export type ManualExpenseTaxConfiguration<
   TConfiguration extends ExpenseTaxConfiguration = ExpenseTaxConfiguration
 > = TConfiguration & ManualTaxConfigurationMarker;
 
-export type VoucherRevenueTaxRuleValue = Exclude<
-  SalesTaxRuleValue,
-  | typeof SalesTaxRule.OSS_GOODS
-  | typeof SalesTaxRule.OSS_ELECTRONIC_SERVICE
-  | typeof SalesTaxRule.OSS_OTHER_SERVICE
-  | typeof SalesTaxRule.REVERSE_CHARGE_18B
->;
+export type VoucherRevenueTaxRuleValue =
+  (typeof VoucherSalesTaxRule)[keyof typeof VoucherSalesTaxRule];
 
 export type VoucherRevenueTaxRuleInput =
   EnumInput<typeof VoucherSalesTaxRule> | RawEnumCode<"TaxRule", number>;
@@ -183,7 +178,10 @@ export type ResolvedTaxPlan<
 
 export type ResolvedSalesTaxPlan = ResolvedTaxPlan<"revenue">;
 export type ResolvedExpenseTaxPlan = ResolvedTaxPlan<"expense">;
-export type ResolvedVoucherRevenueTaxPlan = ResolvedTaxPlan<"revenue", VoucherRevenueTaxRuleValue>;
+export type ResolvedVoucherRevenueTaxPlan = ResolvedTaxPlan<
+  "revenue",
+  Extract<VoucherRevenueTaxRuleValue, SalesTaxRuleValue>
+>;
 export type ResolvedTaxPlanFor<
   TDirection extends "revenue" | "expense",
   TVersion extends BookkeepingSystemValue,

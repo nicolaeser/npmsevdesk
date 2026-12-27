@@ -1,7 +1,13 @@
 import { LegacyTaxType, resolveEnumValueStrict, TaxRule } from "../enums/domain-enums.js";
 import { normalizeSevdeskId } from "../types/references.js";
 import { SevdeskConfigurationError } from "../utils/errors.js";
-import { ExpenseTaxRule, SalesTaxRule, TaxRate, TaxTreatment } from "./constants.js";
+import {
+  ExpenseTaxRule,
+  SalesTaxRule,
+  TaxRate,
+  TaxTreatment,
+  VoucherSalesTaxRule
+} from "./constants.js";
 import { SevdeskTaxConfigurationError } from "./errors.js";
 import { assertManualTaxConfigurationShape, assertTaxRate, normalizeCountry } from "./presets.js";
 import {
@@ -26,6 +32,7 @@ export interface TaxDocumentValidationInput {
 }
 
 const salesRules = new Set<number>(Object.values(SalesTaxRule));
+const voucherRevenueRules = new Set<number>([...salesRules, ...Object.values(VoucherSalesTaxRule)]);
 const expenseRules = new Set<number>(Object.values(ExpenseTaxRule));
 const voucherForbiddenRevenueRules = new Set<number>([
   TaxRule.OSS_GOODS,
@@ -293,7 +300,8 @@ export function validateTaxDocument(input: TaxDocumentValidationInput): TaxValid
     }
   }
   if (taxRule !== undefined && knownRules.has(taxRule)) {
-    const expectedRules = input.direction === "revenue" ? salesRules : expenseRules;
+    const revenueRules = input.resource === "voucher" ? voucherRevenueRules : salesRules;
+    const expectedRules = input.direction === "revenue" ? revenueRules : expenseRules;
     if (!expectedRules.has(taxRule)) {
       issues.push({
         code: "RULE_NOT_ALLOWED_FOR_DIRECTION",

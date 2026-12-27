@@ -34,6 +34,23 @@ export function pdfResponse(
   };
 }
 
+export function wireResponse(
+  config: InternalAxiosRequestConfig,
+  body: Uint8Array | object,
+  headers: Readonly<Record<string, string>> = { "content-type": "application/json" },
+  status = 200
+): AxiosResponse {
+  const bytes = body instanceof Uint8Array ? body : Buffer.from(JSON.stringify(body));
+  return {
+    ...jsonResponse(
+      config,
+      config.responseType === "arraybuffer" ? Buffer.from(bytes) : Buffer.from(bytes).toString(),
+      status
+    ),
+    headers: new AxiosHeaders(headers)
+  };
+}
+
 export function responseError(
   config: InternalAxiosRequestConfig,
   status: number,

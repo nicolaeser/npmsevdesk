@@ -32,6 +32,7 @@ import {
   normalizeAxiosError,
   retryAfterMilliseconds
 } from "../utils/errors.js";
+import { FILE_RESPONSE, parseFileResponse, type FileRequestOptions } from "../utils/files.js";
 import {
   emitLog,
   extractObservedRateLimitHeaders,
@@ -77,7 +78,7 @@ interface RuntimeRequest {
   readonly headers?: Readonly<Record<string, unknown>>;
   readonly body?: unknown;
   readonly extraQuery?: QueryObject;
-  readonly options?: RequestOptions;
+  readonly options?: FileRequestOptions;
 }
 
 interface AuthenticationScope {
@@ -167,6 +168,7 @@ export class AxiosTransport implements OperationExecutor {
     const query = mergeQuery(runtime.query, runtime.extraQuery, definition.query);
     const queryString = serializeQuery(query, definition.query);
     const options = runtime.options;
+    const expectsFile = options?.[FILE_RESPONSE] === true;
     const retry = normalizePerRequestRetry(options?.retry);
     const timeoutMs =
       options?.timeoutMs === undefined
@@ -198,7 +200,8 @@ export class AxiosTransport implements OperationExecutor {
         serialize: () => queryString
       },
       transformRequest: axios.defaults.transformRequest,
-      transformResponse: axios.defaults.transformResponse,
+      transformResponse: expectsFile ? parseFileResponse : axios.defaults.transformResponse,
+      ...(expectsFile ? { responseType: "arraybuffer" } : {}),
       validateStatus: isSuccessfulStatus,
       headers,
       ...(body === undefined ? {} : { data: body }),

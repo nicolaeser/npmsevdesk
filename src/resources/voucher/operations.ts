@@ -48,6 +48,11 @@ export class VoucherResource extends BaseResource {
   ): Promise<ResultFor<operations["updateVoucher"]>> {
     return this.call("updateVoucher", request);
   }
+  voucherDownloadDocument(
+    request: RequestFor<operations["voucherDownloadDocument"]>
+  ): Promise<ResultFor<operations["voucherDownloadDocument"]>> {
+    return this.call("voucherDownloadDocument", request);
+  }
   voucherEnshrine(
     request: RequestFor<operations["voucherEnshrine"]>
   ): Promise<ResultFor<operations["voucherEnshrine"]>> {

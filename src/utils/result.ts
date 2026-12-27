@@ -79,8 +79,8 @@ export function extractObjects<TJson>(
     if (arrayContract === "progress") {
       if (
         isRecord(objects) &&
-        Number.isSafeInteger(objects.current) &&
-        Number.isSafeInteger(objects.total)
+        Number.isFinite(objects.current) &&
+        Number.isFinite(objects.total)
       ) {
         return objects as PrimaryData<TJson>;
       }

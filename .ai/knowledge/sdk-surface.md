@@ -83,10 +83,31 @@ a workflow name only for multi-request choreography. Canonical compounds include
 Removed prerelease aliases such as `createFullContact`, `createAndFinaliseInvoice`, `bookInvoice`,
 `uploadFile`, `preflight`, and `createReminder` must not be reintroduced.
 
-`exports.legacyDatevCsv` wraps the deprecated `exportDatevDepricated` for existing integrations.
-Prefer `exports.datevCsv`. The catalog in `src/client/operations.ts` flags the retired invoice
-`updateStatus` path. Use the specific delivery, booking or reset operation. There is no
-`reports.creditNotes` endpoint.
+`exports.legacyDatevCsv` remains only for source compatibility. sevdesk removed its route and
+answers with 404. Use `exports.datevCsv`. The catalog in `src/client/operations.ts` flags that
+operation as `removed` and the retired invoice `updateStatus` path as `deprecated`. Use the
+specific delivery, booking or reset operation. There is no `reports.creditNotes` endpoint.
+
+## Exports, reports and receipt files
+
+- `src/bundles/export-queries.ts` converts all export and report date filters to Unix seconds with
+  `toRangeTimestamp`. sevdesk answers other formats with 200 and an empty list. It compares to the
+  second, includes the start and excludes the end. Dates without a time mean the German calendar
+  day. DATEV jobs use the same conversion.
+- Curated exports and reports request bytes through `fileRequestOptions`. `parseFileResponse` in
+  `src/utils/files.ts` turns a bare attachment into the documented JSON envelope, so `objects`,
+  `json` and `raw.data` match their types. The headers keep the original content type. Raw calls
+  still decode bare files as text. `voucherZip` and `invoiceZip` must always send `download=true`.
+- `vouchers.downloadDocument` and `documents.download` load one receipt file. `documents.list`
+  does not contain receipt files.
+- `exports.getConfig` shows whether the accountant and client numbers required for DATEV are set.
+  `jobDownloadInfo` raises `SevdeskNotFoundError` until the job is finished.
+- Booking methods never change `amount`. With a linked transaction it needs the sign of that
+  transaction, and a customer credit note is negative. A wrong sign ends in status 750 without an
+  error.
+
+See `test/exports-files.test.ts`, `test/booking-and-tax-rules.test.ts` and
+`examples/14-remaining-curated.ts`.
 
 ## Document output
 

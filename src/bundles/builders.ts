@@ -32,7 +32,7 @@ import {
   resolveTaxRuleCode,
   taxRateForPosition
 } from "../taxes/validation.js";
-import type { ResolvedTaxPlan } from "../taxes/types.js";
+import type { ResolvedTaxPlan, VoucherRevenueTaxConfiguration } from "../taxes/types.js";
 import { SevdeskConfigurationError } from "../utils/errors.js";
 import {
   validateFinitePayload,
@@ -1010,7 +1010,7 @@ type TaxFields<TTaxSetId extends number | string> =
       taxRule?: never;
     };
 
-type BuilderTaxInput = TaxConfiguration | ResolvedTaxPlan;
+type BuilderTaxInput = TaxConfiguration | VoucherRevenueTaxConfiguration | ResolvedTaxPlan;
 
 function resolveDeliveryAddressCountry(
   tax: BuilderTaxInput,

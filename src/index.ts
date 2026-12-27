@@ -44,7 +44,7 @@ export {
   toUnixTimestamp,
   validateLoggingConfig
 } from "./utils/index.js";
-export type { SevdeskTimestamp } from "./utils/date.js";
+export type { SevdeskDateInput, SevdeskTimestamp } from "./utils/date.js";
 export type { SevdeskDiagnosticOptions, SevdeskRequestContext } from "./utils/errors.js";
 export type {
   EmitLogInput,

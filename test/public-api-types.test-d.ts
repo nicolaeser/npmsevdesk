@@ -6,6 +6,9 @@ import {
   refs,
   taxes,
   type CreatedInvoice,
+  type ExportConfig,
+  type ExportJobDownloadInfo,
+  type FileEnvelope,
   type OperationData,
   type SevdeskClient,
   type SevdeskInvoice
@@ -148,6 +151,22 @@ async function verifyCuratedAndRawContracts(): Promise<void> {
   const reported = await client.reports.invoices({ view: "csv" });
   const reportName: string | undefined = reported.data.filename;
   void reportName;
+  const range = { startDate: "2026-12-01", endDate: new Date() };
+  await client.reports.vouchers({ view: "all", filter: { ...range, startPayDate: 1796079600 } });
+  await client.reports.orders({ filter: range });
+  await client.exports.transactions({ filter: range });
+  await client.exports.datevCsv({ ...range, scope: "EXTCD" });
+  expectRejectedCall(client.exports.voucherZip, { filter: { startDate: true } });
+  const config = await client.exports.getConfig(7);
+  expectTypeOf(config.data).toEqualTypeOf<ExportConfig>();
+  expectTypeOf(config.data.accountantNumber).toEqualTypeOf<string>();
+  const hash = await client.exports.downloadHash("job-1");
+  expectTypeOf(hash.data).toEqualTypeOf<{ progressHash: string }>();
+  const download = await client.exports.jobDownloadInfo("job-1");
+  expectTypeOf(download.data).toEqualTypeOf<ExportJobDownloadInfo>();
+  const receipt = await client.vouchers.downloadDocument(12);
+  expectTypeOf(receipt.data).toEqualTypeOf<FileEnvelope>();
+  expectTypeOf((await client.documents.download("12")).data).toEqualTypeOf<FileEnvelope>();
   expectTypeOf(client.reports).not.toHaveProperty("creditNotes");
   expectTypeOf(client.exports).not.toHaveProperty("datevDeprecated");
   await client.invoices.update(42, {

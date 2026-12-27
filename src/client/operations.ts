@@ -6,7 +6,10 @@ export type { OperationId } from "./operation-catalog.js";
 
 export const operationCatalog: typeof generated = {
   ...generated,
-  updateStatus: { ...generated.updateStatus, deprecated: true }
+  updateStatus: { ...generated.updateStatus, deprecated: true },
+  exportDatevCSV: { ...generated.exportDatevCSV, method: "POST", documentedMethod: "GET" },
+  exportDatevXML: { ...generated.exportDatevXML, method: "POST", documentedMethod: "GET" },
+  exportDatevDepricated: { ...generated.exportDatevDepricated, removed: true }
 };
 
 type ReadArrayContracts = {

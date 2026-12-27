@@ -1,12 +1,14 @@
 import {
   CheckAccountTransactionStatus,
   InvoiceType,
+  SevdeskNotFoundError,
   createSevdeskClient,
+  fileEnvelopeBytes,
   normalizeCheckAccountStatus,
   normalizeTransactionStatus,
   refs,
   type SevdeskClient,
-  type SevdeskTimestamp
+  type SevdeskIdInput
 } from "npmsevdesk";
 
 const apiToken = process.env.SEVDESK_API_TOKEN;
@@ -43,17 +45,20 @@ try {
     console.log(balance.data);
   }
 
-  // Use the same invoice type for the export and the CSV report.
+  // A date without a time covers the whole German calendar day.
+  const december = { startDate: "2026-12-01", endDate: "2026-12-31" };
   const invoices = await client.exports.invoices({
     limit: 50,
-    filter: { invoiceTypes: [InvoiceType.NORMAL] }
+    filter: { ...december, invoiceTypes: [InvoiceType.NORMAL] }
   });
   console.log(invoices.data.filename, invoices.data.mimeType);
 
-  const report = await client.reports.invoices({
-    view: "csv",
-    filter: { invoiceTypes: [InvoiceType.NORMAL] }
-  });
+  // The ZIP holds the original files. Without a match it contains only readme.txt.
+  const receipts = await client.exports.voucherZip({ filter: december });
+  console.log(receipts.data.filename, fileEnvelopeBytes(receipts.data).byteLength);
+
+  // The PDF report uses the view "all" unless you set another one.
+  const report = await client.reports.vouchers({ filter: december });
   console.log(report.data.filename);
 
   // Use test IDs here. This changes two drafts and adds a temporary tag.
@@ -81,11 +86,30 @@ export async function exportProgress(sdk: SevdeskClient, hash: string) {
   return Array.isArray(data) ? data : data === undefined ? [] : [data];
 }
 
-// Use exports.datevCsv for new integrations that can run asynchronously.
-export function legacyDatevDownload(
-  sdk: SevdeskClient,
-  startDate: SevdeskTimestamp,
-  endDate: SevdeskTimestamp
-) {
-  return sdk.exports.legacyDatevCsv({ startDate, endDate, scope: "EXTCD", download: true });
+// Start one DATEV job. Do not repeat this call, because every call creates another job.
+export async function startDatevExport(sdk: SevdeskClient, sevClientId: SevdeskIdInput) {
+  // sevdesk rejects the job with a 500 response while either number is missing.
+  const { data: config } = await sdk.exports.getConfig(sevClientId);
+  if (!config.accountantNumber || !config.accountantClientNumber) {
+    throw new Error("Set the accountant and client number with exports.updateConfig first.");
+  }
+  const job = await sdk.exports.datevCsv({
+    startDate: "2026-12-01",
+    endDate: "2026-12-31",
+    scope: "EXTCD",
+    enshrineDocuments: false
+  });
+  if (!job.data) throw new Error("sevdesk returned no job ID.");
+  const { data: hash } = await sdk.exports.downloadHash(job.data);
+  return { jobId: job.data, progressHash: hash.progressHash };
+}
+
+// Call this again later while it returns undefined. sevdesk answers 404 until the file is ready.
+export async function datevDownloadLink(sdk: SevdeskClient, jobId: string) {
+  try {
+    return (await sdk.exports.jobDownloadInfo(jobId)).data.link;
+  } catch (error) {
+    if (error instanceof SevdeskNotFoundError) return undefined;
+    throw error;
+  }
 }

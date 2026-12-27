@@ -677,6 +677,14 @@ export class InvoicesBundle {
       throw context.error(error);
     }
   }
+  /**
+   * With a linked `checkAccountTransaction`, `amount` must carry the sign of that transaction.
+   * An incoming payment is positive. The SDK sends the amount unchanged.
+   *
+   * `BookingType.PARTIAL` (`"N"`) covers full, remaining and collective payments. sevdesk rejects
+   * `FULL_PAYMENT` with 422 if the transaction exceeds the invoice or a cash payment was already
+   * booked.
+   */
   public book(
     invoiceId: SevdeskIdInput,
     booking: BookingInput,

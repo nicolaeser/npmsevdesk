@@ -1,11 +1,21 @@
 import type { SevdeskClient } from "../client/sevdesk-client.js";
+import { requireValue } from "../domain/normalizers.js";
 import { InvoiceType, type InvoiceTypeInput } from "../enums/domain-enums.js";
-import type { FileEnvelope, SevdeskResult } from "../types/result.js";
+import type { FileEnvelope } from "../types/result.js";
 import type { SevdeskIdInput, SevdeskReference } from "../types/references.js";
-import { SevdeskConfigurationError } from "../utils/errors.js";
-import { normalizeFileEnvelope } from "../utils/files.js";
+import type { ResponseJsonFor } from "../types/operation.js";
+import type { components, operations } from "../types/openapi.js";
+import { toUnixTimestamp, type SevdeskDateInput, type SevdeskTimestamp } from "../utils/date.js";
+import { SevdeskConfigurationError, SevdeskResponseValidationError } from "../utils/errors.js";
+import { fileRequestOptions } from "../utils/files.js";
 import { mapResultData } from "../utils/result.js";
-import { toUnixTimestamp, type SevdeskTimestamp } from "../utils/date.js";
+import {
+  dateRange,
+  dateRangeFilter,
+  mapFileResult,
+  rangeFilter,
+  voucherFilter
+} from "./export-queries.js";
 import {
   asRequest,
   enumCode,
@@ -22,12 +32,18 @@ const TENANT_PREFIXES = ["INV", "CN", "OC", "QUO", "DN", "BP", "AST", "SKU"] as 
 export type ExportInvoiceType = "Re" | "SR" | "TR" | "AR" | "ER" | "WKR" | "MA";
 
 export interface ExportRangeFilter {
-  readonly startDate?: string;
-  readonly endDate?: string;
+  readonly startDate?: SevdeskDateInput;
+  readonly endDate?: SevdeskDateInput;
   readonly contact?: SevdeskReference<"Contact">;
   readonly startAmount?: number;
   readonly endAmount?: number;
 }
+
+export type ExportConfig = NonNullable<
+  NonNullable<ResponseJsonFor<operations["getExportConfig"]>>["objects"]
+>;
+
+export type ExportJobDownloadInfo = components["schemas"]["Export_Job_Download_Info"];
 
 export interface InvoiceExportInput {
   readonly download?: boolean;
@@ -47,8 +63,8 @@ export interface VoucherExportInput {
   readonly download?: boolean;
   readonly limit?: number;
   readonly filter?: ExportRangeFilter & {
-    readonly startPayDate?: string;
-    readonly endPayDate?: string;
+    readonly startPayDate?: SevdeskDateInput;
+    readonly endPayDate?: SevdeskDateInput;
   };
 }
 
@@ -58,8 +74,8 @@ export interface TransactionExportInput {
   readonly filter?: {
     readonly paymtPurpose?: string;
     readonly name?: string;
-    readonly startDate?: string;
-    readonly endDate?: string;
+    readonly startDate?: SevdeskDateInput;
+    readonly endDate?: SevdeskDateInput;
     readonly startAmount?: number;
     readonly endAmount?: number;
     readonly checkAccount?: SevdeskReference<"CheckAccount">;
@@ -79,8 +95,8 @@ export interface ContactExportInput {
 }
 
 export interface DatevExportInput {
-  readonly startDate: SevdeskTimestamp;
-  readonly endDate: SevdeskTimestamp;
+  readonly startDate: SevdeskDateInput;
+  readonly endDate: SevdeskDateInput;
   readonly scope: string;
   readonly exportByPaydate?: boolean;
   readonly includeEnshrined?: boolean;
@@ -109,21 +125,27 @@ export interface ExportConfigInput {
 export class ExportsBundle {
   public constructor(private readonly client: SevdeskClient) {}
   public invoices(input: InvoiceExportInput = {}, requestOptions?: CuratedRequestOptions) {
-    return this.mapFile(
+    return mapFileResult(
       this.client.raw.export.exportInvoice(
-        asRequest<"exportInvoice">({ query: invoiceQuery(input) }, requestOptions)
+        asRequest<"exportInvoice">(
+          { query: invoiceQuery(input) },
+          fileRequestOptions(requestOptions)
+        )
       )
     );
   }
   public invoiceZip(input: InvoiceExportInput = {}, requestOptions?: CuratedRequestOptions) {
-    return this.mapFile(
+    return mapFileResult(
       this.client.raw.export.exportInvoiceZip(
-        asRequest<"exportInvoiceZip">({ query: invoiceQuery(input) }, requestOptions)
+        asRequest<"exportInvoiceZip">(
+          { query: invoiceQuery({ ...input, download: true }) },
+          fileRequestOptions(requestOptions)
+        )
       )
     );
   }
   public creditNotes(input: CreditNoteExportInput = {}, requestOptions?: CuratedRequestOptions) {
-    return this.mapFile(
+    return mapFileResult(
       this.client.raw.export.exportCreditNote(
         asRequest<"exportCreditNote">(
           {
@@ -137,27 +159,33 @@ export class ExportsBundle {
               }
             }
           },
-          requestOptions
+          fileRequestOptions(requestOptions)
         )
       )
     );
   }
   public vouchers(input: VoucherExportInput = {}, requestOptions?: CuratedRequestOptions) {
-    return this.mapFile(
+    return mapFileResult(
       this.client.raw.export.exportVoucher(
-        asRequest<"exportVoucher">({ query: voucherQuery(input) }, requestOptions)
+        asRequest<"exportVoucher">(
+          { query: voucherQuery(input) },
+          fileRequestOptions(requestOptions)
+        )
       )
     );
   }
   public voucherZip(input: VoucherExportInput = {}, requestOptions?: CuratedRequestOptions) {
-    return this.mapFile(
+    return mapFileResult(
       this.client.raw.export.exportVoucherZip(
-        asRequest<"exportVoucherZip">({ query: voucherQuery(input) }, requestOptions)
+        asRequest<"exportVoucherZip">(
+          { query: voucherQuery({ ...input, download: true }) },
+          fileRequestOptions(requestOptions)
+        )
       )
     );
   }
   public contacts(input: ContactExportInput = {}, requestOptions?: CuratedRequestOptions) {
-    return this.mapFile(
+    return mapFileResult(
       this.client.raw.export.exportContact(
         asRequest<"exportContact">(
           {
@@ -171,14 +199,14 @@ export class ExportsBundle {
               }
             }
           },
-          requestOptions
+          fileRequestOptions(requestOptions)
         )
       )
     );
   }
   public transactions(input: TransactionExportInput = {}, requestOptions?: CuratedRequestOptions) {
     const filter = input.filter;
-    return this.mapFile(
+    return mapFileResult(
       this.client.raw.export.exportTransactions(
         asRequest<"exportTransactions">(
           {
@@ -196,8 +224,7 @@ export class ExportsBundle {
                           ? {}
                           : { paymtPurpose: filter.paymtPurpose }),
                         ...(filter.name === undefined ? {} : { name: filter.name }),
-                        ...(filter.startDate === undefined ? {} : { startDate: filter.startDate }),
-                        ...(filter.endDate === undefined ? {} : { endDate: filter.endDate }),
+                        ...dateRangeFilter(filter),
                         ...(filter.startAmount === undefined
                           ? {}
                           : { startAmount: filter.startAmount }),
@@ -210,7 +237,7 @@ export class ExportsBundle {
               }
             }
           },
-          requestOptions
+          fileRequestOptions(requestOptions)
         )
       )
     );
@@ -245,8 +272,7 @@ export class ExportsBundle {
       asRequest<"exportDatevCSV">(
         {
           query: {
-            startDate: toUnixTimestamp(input.startDate),
-            endDate: toUnixTimestamp(input.endDate),
+            ...datevRange(input),
             scope: requiredScope(input.scope),
             ...(input.exportByPaydate === undefined ? {} : { exportByPaydate: input.exportByPaydate }),
             ...(input.includeEnshrined === undefined
@@ -269,8 +295,7 @@ export class ExportsBundle {
       asRequest<"exportDatevXML">(
         {
           query: {
-            startDate: toUnixTimestamp(input.startDate),
-            endDate: toUnixTimestamp(input.endDate),
+            ...datevRange(input),
             scope: requiredScope(input.scope),
             ...(input.exportByPaydate === undefined ? {} : { exportByPaydate: input.exportByPaydate }),
             ...(input.includeEnshrined === undefined
@@ -288,20 +313,39 @@ export class ExportsBundle {
       )
     );
   }
-  public downloadHash(jobId: string, requestOptions?: CuratedRequestOptions) {
-    return this.client.raw.export.generateDownloadHash(
+  public async downloadHash(jobId: string, requestOptions?: CuratedRequestOptions) {
+    const result = await this.client.raw.export.generateDownloadHash(
       asRequest<"generateDownloadHash">({ query: { jobId } }, requestOptions)
     );
+    const { data } = result;
+    if (!data || !("progressHash" in data) || typeof data.progressHash !== "string") {
+      throw new SevdeskResponseValidationError("sevdesk returned no progressHash.", {
+        value: result.json
+      });
+    }
+    return mapResultData(result, { progressHash: data.progressHash });
   }
   public progress(hash: string, requestOptions?: CuratedRequestOptions) {
     return this.client.raw.export.getProgress(
       asRequest<"getProgress">({ query: { hash } }, requestOptions)
     );
   }
-  public jobDownloadInfo(jobId: string, requestOptions?: CuratedRequestOptions) {
-    return this.client.raw.export.jobDownloadInfo(
+  public async jobDownloadInfo(jobId: string, requestOptions?: CuratedRequestOptions) {
+    const result = await this.client.raw.export.jobDownloadInfo(
       asRequest<"jobDownloadInfo">({ query: { jobId } }, requestOptions)
     );
+    const info = Array.isArray(result.data) ? result.data[0] : result.data;
+    return mapResultData(result, requireValue(info, "export download info"));
+  }
+  public async getConfig(sevClientId: SevdeskIdInput, requestOptions?: CuratedRequestOptions) {
+    const result = await this.client.raw.export.getExportConfig(
+      asRequest<"getExportConfig">(
+        { path: { SevClientId: numericId(sevClientId, "sev client") } },
+        requestOptions
+      )
+    );
+    const config: ExportConfig = requireValue(result.data, "export configuration");
+    return mapResultData(result, config);
   }
   public updateConfig(
     sevClientId: SevdeskIdInput,
@@ -317,12 +361,6 @@ export class ExportsBundle {
         workflowWriteOptions(requestOptions)
       )
     );
-  }
-  private async mapFile<TJson, TData, TBody>(
-    pending: Promise<SevdeskResult<TJson, TData, TBody>>
-  ): Promise<SevdeskResult<TJson, FileEnvelope, TBody>> {
-    const result = await pending;
-    return mapResultData(result, normalizeFileEnvelope(result.json));
   }
 }
 
@@ -356,24 +394,8 @@ function voucherQuery(input: VoucherExportInput) {
       ...(input.limit === undefined ? {} : { limit: input.limit }),
       ...(filter === undefined
         ? {}
-        : {
-            filter: {
-              ...rangeFilter(filter),
-              ...(filter.startPayDate === undefined ? {} : { startPayDate: filter.startPayDate }),
-              ...(filter.endPayDate === undefined ? {} : { endPayDate: filter.endPayDate })
-            }
-          })
+        : { filter: voucherFilter(filter) })
     }
-  };
-}
-
-function rangeFilter(filter: ExportRangeFilter) {
-  return {
-    ...(filter.startDate === undefined ? {} : { startDate: filter.startDate }),
-    ...(filter.endDate === undefined ? {} : { endDate: filter.endDate }),
-    ...(filter.contact === undefined ? {} : { contact: wireReference(filter.contact) }),
-    ...(filter.startAmount === undefined ? {} : { startAmount: filter.startAmount }),
-    ...(filter.endAmount === undefined ? {} : { endAmount: filter.endAmount })
   };
 }
 
@@ -399,6 +421,14 @@ function exportInvoiceType(value: InvoiceTypeInput | ExportInvoiceType): ExportI
   }
   const code = String(enumCode(InvoiceType, value as InvoiceTypeInput, "invoice type"));
   return (code === "RE" ? "Re" : code) as ExportInvoiceType;
+}
+
+function datevRange(input: DatevExportInput) {
+  const { start, end } = dateRange(input.startDate, input.endDate);
+  if (start === undefined || end === undefined) {
+    throw new SevdeskConfigurationError("DATEV exports require startDate and endDate.");
+  }
+  return { startDate: start, endDate: end };
 }
 
 function requiredScope(value: string): string {

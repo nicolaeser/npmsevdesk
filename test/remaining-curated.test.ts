@@ -440,7 +440,7 @@ describe("curated exports and reports", () => {
           limit: 10,
           filter: {
             invoiceType: ["Re"],
-            startDate: "01.01.2026",
+            startDate: 1767222000,
             contact: { id: 7, objectName: "Contact" }
           }
         }
@@ -483,11 +483,12 @@ describe("curated exports and reports", () => {
         });
         expect(typeof config.params.startDate).toBe("number");
         expect(retryFlag(config)).toBe(false);
-        return jsonResponse(config, { objects: "job-1" });
+        expect(config.method).toBe("post");
+        return jsonResponse(config, { objects: "job-1" }, 201);
       }
       if (config.url === "/Progress/generateDownloadHash") {
         expect(config.params).toEqual({ jobId: "job-1" });
-        return jsonResponse(config, { objects: [{ hash: "abc" }] });
+        return jsonResponse(config, { objects: { progressHash: "abc" } });
       }
       if (config.url === "/Progress/getProgress") {
         expect(config.params).toEqual({ hash: "abc" });
@@ -495,7 +496,7 @@ describe("curated exports and reports", () => {
       }
       expect(config.url).toBe("/ExportJob/jobDownloadInfo");
       expect(config.params).toEqual({ jobId: "job-1" });
-      return jsonResponse(config, { objects: [{ filename: "datev.zip" }] });
+      return jsonResponse(config, { objects: { jobId: "job-1", filename: "datev.zip" } });
     });
     const job = await client.exports.datevCsv({
       startDate: new Date(2026, 0, 1, 12, 0, 0),
@@ -505,13 +506,13 @@ describe("curated exports and reports", () => {
     });
     expect(job.data).toBe("job-1");
     const hash = await client.exports.downloadHash("job-1");
-    expect(hash.data).toEqual([{ hash: "abc" }]);
+    expect(hash.data).toEqual({ progressHash: "abc" });
     const progress = await client.exports.progress("abc");
     expect(progress.data).toEqual([{ progress: 100 }]);
     const info = await client.exports.jobDownloadInfo("job-1");
-    expect(info.data).toEqual([{ filename: "datev.zip" }]);
+    expect(info.data).toEqual({ jobId: "job-1", filename: "datev.zip" });
   });
-  it("reports invoices with a required view and official type mapping", async () => {
+  it("reports invoices with an explicit view and official type mapping", async () => {
     const client = clientWithAdapter((config) => {
       expect(config.url).toBe("/Report/invoicelist");
       expect(config.params).toEqual({

@@ -541,6 +541,17 @@ const generatedOperationCatalog = {
     deprecated: false,
     query: []
   },
+  "downloadDocument": {
+    operationId: "downloadDocument",
+    method: "GET",
+    path: "/Document/{documentId}/download",
+    tag: "Document",
+    requestContentType: null,
+    responseContentType: "application/json",
+    retrySafe: true,
+    deprecated: false,
+    query: []
+  },
   "exportContact": {
     operationId: "exportContact",
     method: "GET",
@@ -980,6 +991,17 @@ const generatedOperationCatalog = {
     retrySafe: true,
     deprecated: false,
     query: [{"name":"contact","style":"deepObject","explode":true,"array":false},{"name":"countAll","style":"form","explode":true,"array":false},{"name":"offset","style":"form","explode":true,"array":false},{"name":"limit","style":"form","explode":true,"array":false},{"name":"embed","style":"form","explode":false,"array":true}]
+  },
+  "getExportConfig": {
+    operationId: "getExportConfig",
+    method: "GET",
+    path: "/SevClient/{SevClientId}/getExportConfig",
+    tag: "Export",
+    requestContentType: null,
+    responseContentType: "application/json",
+    retrySafe: true,
+    deprecated: false,
+    query: []
   },
   "getInvoiceById": {
     operationId: "getInvoiceById",
@@ -1781,6 +1803,17 @@ const generatedOperationCatalog = {
     requestContentType: "application/json",
     responseContentType: "application/json",
     retrySafe: false,
+    deprecated: false,
+    query: []
+  },
+  "voucherDownloadDocument": {
+    operationId: "voucherDownloadDocument",
+    method: "GET",
+    path: "/Voucher/{voucherId}/downloadDocument",
+    tag: "Voucher",
+    requestContentType: null,
+    responseContentType: "application/json",
+    retrySafe: true,
     deprecated: false,
     query: []
   },

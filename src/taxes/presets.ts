@@ -1,7 +1,13 @@
 import { LegacyTaxType, resolveEnumValueStrict, TaxRule } from "../enums/domain-enums.js";
 import { normalizeSevdeskId } from "../types/references.js";
 import { SevdeskConfigurationError } from "../utils/errors.js";
-import { ExpenseTaxRule, SalesTaxRule, TaxRate, TaxTreatment } from "./constants.js";
+import {
+  ExpenseTaxRule,
+  SalesTaxRule,
+  TaxRate,
+  TaxTreatment,
+  VoucherSalesTaxRule
+} from "./constants.js";
 import { taxesRates } from "./rates/index.js";
 import { SaleProduct, SaleTemplate } from "./sale/templates.js";
 import {
@@ -322,15 +328,7 @@ type ManualTaxConfigurationKind = "sales" | "expense" | "voucher-revenue";
 
 const salesTaxRules = new Set<number>(Object.values(SalesTaxRule));
 const expenseTaxRules = new Set<number>(Object.values(ExpenseTaxRule));
-const voucherRevenueTaxRules = new Set<number>([
-  TaxRule.STANDARD_TAXABLE,
-  TaxRule.EXPORT,
-  TaxRule.INTRA_COMMUNITY_SUPPLY,
-  TaxRule.VAT_EXEMPT_SECTION_4,
-  TaxRule.REVERSE_CHARGE_13B_REVENUE,
-  TaxRule.SMALL_BUSINESS_REVENUE,
-  TaxRule.NON_DOMESTIC_SERVICE
-]);
+const voucherRevenueTaxRules = new Set<number>(Object.values(VoucherSalesTaxRule));
 
 export function assertManualTaxConfigurationShape(
   input: unknown,

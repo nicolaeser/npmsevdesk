@@ -1,9 +1,9 @@
 # Known limitations
 
 This document applies when planning package validation, dependency, or release work, relying on
-published repository context, using low-level VAT-ID evidence, cost centre contracts,
-e-invoice reference types, voucher asset flags or accounting types, or reading document render
-responses.
+published repository context, using low-level VAT-ID evidence, voucher tax rules, cost centre
+contracts, e-invoice reference types, voucher asset flags or accounting types, export and DATEV
+routes, or reading document render responses.
 These are verified current gaps, not approved conventions; the cited sources must be checked again
 before acting. An entry must be removed when its underlying gap is closed.
 
@@ -49,6 +49,30 @@ The vendor migration notes announce removal of `/Invoice/{invoiceId}/changeStatu
 `src/client/operations.ts` marks `updateStatus` deprecated while preserving its raw signature.
 Evidence includes [the vendor YAML](https://api.sevdesk.de/openapi.yaml), `src/resources`
 and `test/legacy-operations.test.ts`.
+
+The vendor YAML documents GET for `createDatevCsvZipExportJob` and `createDatevXmlZipExportJob`,
+but sevdesk accepts only POST. `src/client/operation-catalog.ts` and `paths` keep the documented
+method. `src/client/operations.ts` sets `method: "POST"` with `documentedMethod: "GET"`. An OpenAPI
+comparison must use `documentedMethod ?? method`, and `test/exports-files.test.ts` pins every
+deviation. The YAML also omits the `view` parameter that `/Report/voucherlist` requires. Curated
+reports send it, and raw calls must pass it in `extraQuery`.
+`getExportConfig`, `voucherDownloadDocument` and `downloadDocument` are not in the YAML.
+
+## Voucher tax rules go beyond the OpenAPI
+
+ReceiptGuidance lists rules 15, 16 and 22, which the vendor YAML does not document. `TaxRule`
+names them, and the voucher rule sets allow them at 0 %. They must not be added to `SalesTaxRule`,
+which mirrors the documented invoice rules. ReceiptGuidance also lists rule 21 for one revenue
+account, while the YAML excludes it for vouchers, so the voucher restriction stays until a booking
+confirms it. The YAML allows 0, 7 and 19 % for rule 8, but ReceiptGuidance offered only 0 %.
+Evidence: `src/taxes/constants.ts`, `src/taxes/validation.ts` and
+`test/booking-and-tax-rules.test.ts`.
+
+## Voucher and invoice CSV exports can stall
+
+In a live tenant, `/Export/voucherListCsv` and `/Export/invoiceCsv` sent no byte within 15 seconds
+when the range contained documents, with and without `download=true`. Empty ranges and the ZIP and
+report routes answered at once. Whether a longer timeout is enough has not been verified.
 
 ## Cost centre contracts outside the current OpenAPI
 

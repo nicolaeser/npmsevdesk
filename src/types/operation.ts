@@ -19,6 +19,8 @@ export interface OperationDefinition<TOperationId extends keyof operations = key
   readonly responseContentType: string | null;
   readonly retrySafe: boolean;
   readonly deprecated: boolean;
+  readonly removed?: boolean;
+  readonly documentedMethod?: "GET";
   readonly query: readonly QueryParameterDefinition[];
 }
 
