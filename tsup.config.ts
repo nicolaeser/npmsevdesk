@@ -10,7 +10,7 @@ export default defineConfig({
     taxes: "src/taxes-entry.ts"
   },
   format: ["esm", "cjs"],
-  target: "node24",
+  target: "node26",
   platform: "neutral",
   dts: false,
   sourcemap: true,

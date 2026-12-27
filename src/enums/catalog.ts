@@ -627,6 +627,19 @@ export const openApiEnumCatalog = {
     "750",
     "1000"
   ],
+  "#/components/schemas/Model_creditNote/properties/taxRule/properties/id/enum": [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "11",
+    "17",
+    "18",
+    "19",
+    "20",
+    "21"
+  ],
   "#/components/schemas/Model_creditNote/properties/taxRule/properties/objectName/enum": [
     "TaxRule"
   ],
@@ -696,6 +709,19 @@ export const openApiEnumCatalog = {
     "750",
     "1000"
   ],
+  "#/components/schemas/Model_creditNoteResponse/properties/taxRule/properties/id/enum": [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "11",
+    "17",
+    "18",
+    "19",
+    "20",
+    "21"
+  ],
   "#/components/schemas/Model_creditNoteResponse/properties/taxRule/properties/objectName/enum": [
     "TaxRule"
   ],
@@ -731,6 +757,19 @@ export const openApiEnumCatalog = {
     "200",
     "750",
     "1000"
+  ],
+  "#/components/schemas/Model_creditNoteUpdate/properties/taxRule/properties/id/enum": [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "11",
+    "17",
+    "18",
+    "19",
+    "20",
+    "21"
   ],
   "#/components/schemas/Model_creditNoteUpdate/properties/taxRule/properties/objectName/enum": [
     "TaxRule"
@@ -828,6 +867,19 @@ export const openApiEnumCatalog = {
     "750",
     "1000",
     "500"
+  ],
+  "#/components/schemas/Model_Invoice/properties/taxRule/properties/id/enum": [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "11",
+    "17",
+    "18",
+    "19",
+    "20",
+    "21"
   ],
   "#/components/schemas/Model_Invoice/properties/taxRule/properties/objectName/enum": [
     "TaxRule"
@@ -931,6 +983,19 @@ export const openApiEnumCatalog = {
     "750",
     "1000",
     "500"
+  ],
+  "#/components/schemas/Model_InvoiceResponse/properties/taxRule/properties/id/enum": [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "11",
+    "17",
+    "18",
+    "19",
+    "20",
+    "21"
   ],
   "#/components/schemas/Model_InvoiceResponse/properties/taxRule/properties/objectName/enum": [
     "TaxRule"
@@ -1041,6 +1106,19 @@ export const openApiEnumCatalog = {
     750,
     1000
   ],
+  "#/components/schemas/Model_Order/properties/taxRule/properties/id/enum": [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "11",
+    "17",
+    "18",
+    "19",
+    "20",
+    "21"
+  ],
   "#/components/schemas/Model_Order/properties/taxRule/properties/objectName/enum": [
     "TaxRule"
   ],
@@ -1135,6 +1213,19 @@ export const openApiEnumCatalog = {
     "750",
     "1000"
   ],
+  "#/components/schemas/Model_OrderResponse/properties/taxRule/properties/id/enum": [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "11",
+    "17",
+    "18",
+    "19",
+    "20",
+    "21"
+  ],
   "#/components/schemas/Model_OrderResponse/properties/taxRule/properties/objectName/enum": [
     "TaxRule"
   ],
@@ -1180,6 +1271,19 @@ export const openApiEnumCatalog = {
     500,
     750,
     1000
+  ],
+  "#/components/schemas/Model_OrderUpdate/properties/taxRule/properties/id/enum": [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "11",
+    "17",
+    "18",
+    "19",
+    "20",
+    "21"
   ],
   "#/components/schemas/Model_OrderUpdate/properties/taxRule/properties/objectName/enum": [
     "TaxRule"
@@ -1316,6 +1420,18 @@ export const openApiEnumCatalog = {
   "#/components/schemas/Model_Voucher/properties/objectName/enum": [
     "Voucher"
   ],
+  "#/components/schemas/Model_Voucher/properties/recurringInterval/enum": [
+    "P0Y0M1W",
+    "P0Y0M2W",
+    "P0Y1M0W",
+    "P0Y3M0W",
+    "P0Y6M0W",
+    "P1Y0M0W",
+    "P2Y0M0W",
+    "P3Y0M0W",
+    "P4Y0M0W",
+    "P5Y0M0W"
+  ],
   "#/components/schemas/Model_Voucher/properties/sevClient/properties/objectName/enum": [
     "SevClient"
   ],
@@ -1326,6 +1442,14 @@ export const openApiEnumCatalog = {
   ],
   "#/components/schemas/Model_Voucher/properties/supplier/properties/objectName/enum": [
     "Contact"
+  ],
+  "#/components/schemas/Model_Voucher/properties/taxRule/properties/id/enum": [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "11"
   ],
   "#/components/schemas/Model_Voucher/properties/taxRule/properties/objectName/enum": [
     "TaxRule"
@@ -1383,6 +1507,18 @@ export const openApiEnumCatalog = {
   "#/components/schemas/Model_VoucherResponse/properties/objectName/enum": [
     "Voucher"
   ],
+  "#/components/schemas/Model_VoucherResponse/properties/recurringInterval/enum": [
+    "P0Y0M1W",
+    "P0Y0M2W",
+    "P0Y1M0W",
+    "P0Y3M0W",
+    "P0Y6M0W",
+    "P1Y0M0W",
+    "P2Y0M0W",
+    "P3Y0M0W",
+    "P4Y0M0W",
+    "P5Y0M0W"
+  ],
   "#/components/schemas/Model_VoucherResponse/properties/sevClient/properties/objectName/enum": [
     "SevClient"
   ],
@@ -1395,6 +1531,14 @@ export const openApiEnumCatalog = {
   ],
   "#/components/schemas/Model_VoucherResponse/properties/supplier/properties/objectName/enum": [
     "Contact"
+  ],
+  "#/components/schemas/Model_VoucherResponse/properties/taxRule/properties/id/enum": [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "11"
   ],
   "#/components/schemas/Model_VoucherResponse/properties/taxRule/properties/objectName/enum": [
     "TaxRule"
@@ -1423,6 +1567,14 @@ export const openApiEnumCatalog = {
   ],
   "#/components/schemas/Model_VoucherUpdate/properties/supplier/properties/objectName/enum": [
     "Contact"
+  ],
+  "#/components/schemas/Model_VoucherUpdate/properties/taxRule/properties/id/enum": [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "11"
   ],
   "#/components/schemas/Model_VoucherUpdate/properties/taxRule/properties/objectName/enum": [
     "TaxRule"
@@ -1501,8 +1653,18 @@ export const openApiEnumCatalog = {
     "0",
     "1"
   ],
+  "#/paths/~1CommunicationWay/get/parameters/2/schema/enum": [
+    "PHONE",
+    "EMAIL",
+    "WEB",
+    "MOBILE"
+  ],
   "#/paths/~1CommunicationWay/get/parameters/2/schema/properties/objectName/enum": [
     "Contact"
+  ],
+  "#/paths/~1CommunicationWay/get/parameters/3/schema/enum": [
+    "0",
+    "1"
   ],
   "#/paths/~1CommunicationWayKey/get/responses/200/content/application~1json/schema/properties/objects/items/properties/name/enum": [
     "Arbeit",
@@ -1686,7 +1848,6 @@ export const openApiEnumCatalog = {
     "debit",
     "delinquent",
     "dunningLevel",
-    "dunningLevel",
     "finalInvoiceId",
     "isPartiallyPaid",
     "lastDunningDate",
@@ -1727,7 +1888,6 @@ export const openApiEnumCatalog = {
     "debit",
     "delinquent",
     "dunningLevel",
-    "dunningLevel",
     "finalInvoiceId",
     "isPartiallyPaid",
     "lastDunningDate",
@@ -1758,7 +1918,6 @@ export const openApiEnumCatalog = {
     "costCentre",
     "debit",
     "delinquent",
-    "dunningLevel",
     "dunningLevel",
     "finalInvoiceId",
     "isPartiallyPaid",

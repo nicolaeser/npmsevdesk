@@ -44,7 +44,7 @@ import { mergeQuery, serializeQuery, type QueryObject } from "../utils/query.js"
 import { redact, redactHeaders } from "../utils/redact.js";
 import { createResult } from "../utils/result.js";
 import { validateTimeoutMs } from "../utils/validation.js";
-import { operationCatalog } from "./operations.js";
+import { operationCatalog, readArrayContracts } from "./operations.js";
 
 const DEFAULT_BASE_URL = "https://my.sevdesk.de/api/v1";
 const DEFAULT_TIMEOUT_MS = 30_000;
@@ -150,12 +150,10 @@ export class AxiosTransport implements OperationExecutor {
     type TBody = TransportBodyFor<TOperation>;
     type TJson = ResponseJsonFor<TOperation>;
     const prepared = this.prepare(operationId, request);
-    const runtime = request as RuntimeRequest;
-    const query = mergeQuery(runtime.query, runtime.extraQuery);
     const response = await this.axios.request<TJson, AxiosResponse<TJson, TBody>, TBody>(
       prepared.axios
     );
-    return createResult(response, query as Readonly<Record<string, unknown>> | undefined);
+    return createResult(response, prepared.axios.params, readArrayContracts[operationId]);
   }
   public prepare<TOperationId extends keyof operations>(
     operationId: TOperationId,
@@ -166,7 +164,7 @@ export class AxiosTransport implements OperationExecutor {
     const definition = operationCatalog[operationId];
     const runtime = request as RuntimeRequest;
     const path = interpolatePath(definition.path, runtime.path);
-    const query = mergeQuery(runtime.query, runtime.extraQuery);
+    const query = mergeQuery(runtime.query, runtime.extraQuery, definition.query);
     const queryString = serializeQuery(query, definition.query);
     const options = runtime.options;
     const retry = normalizePerRequestRetry(options?.retry);

@@ -1,4 +1,5 @@
 import type { AxiosHeaders, AxiosResponse } from "axios";
+import type { ReadArrayContract } from "../client/operations.js";
 import type { PaginatedSevdeskResult } from "../types/pagination-result.js";
 import type { PaginationMetadata, PrimaryData, SevdeskResult } from "../types/result.js";
 import { SevdeskResponseValidationError } from "./errors.js";
@@ -6,11 +7,12 @@ import { safeAxiosResponse } from "./axios-security.js";
 
 export function createResult<TJson, TRequestBody = unknown>(
   raw: AxiosResponse<TJson, TRequestBody>,
-  query?: Readonly<Record<string, unknown>>
+  query?: Readonly<Record<string, unknown>>,
+  arrayContract?: ReadArrayContract
 ): SevdeskResult<TJson, PrimaryData<TJson>, TRequestBody> {
   const safeRaw = safeAxiosResponse(raw);
   const json = safeRaw.data;
-  const objects = extractObjects(json);
+  const objects = extractObjects(json, arrayContract);
   const pagination = extractPagination(json, objects, query);
   const requestId = headerValue(safeRaw.headers, "x-request-id");
   return {
@@ -56,11 +58,33 @@ export function mapPaginatedResultData<TJson, TCurrentData, TNextData, TRequestB
   };
 }
 
-export function extractObjects<TJson>(json: TJson): PrimaryData<TJson> {
-  if (isRecord(json) && "objects" in json) {
-    return json.objects as PrimaryData<TJson>;
+export function extractObjects<TJson>(
+  json: TJson,
+  arrayContract?: ReadArrayContract
+): PrimaryData<TJson> {
+  const wrapped = isRecord(json) && "objects" in json;
+  const objects = wrapped ? json.objects : json;
+  if (arrayContract && !Array.isArray(objects)) {
+    if (arrayContract !== "required" && !wrapped && isRecord(json)) {
+      return undefined as PrimaryData<TJson>;
+    }
+    if (arrayContract === "progress") {
+      if (
+        isRecord(objects) &&
+        Number.isSafeInteger(objects.current) &&
+        Number.isSafeInteger(objects.total)
+      ) {
+        return objects as PrimaryData<TJson>;
+      }
+      throw new SevdeskResponseValidationError("sevdesk returned invalid export progress.", {
+        value: json
+      });
+    }
+    throw new SevdeskResponseValidationError("sevdesk returned an invalid objects array.", {
+      value: json
+    });
   }
-  return json as PrimaryData<TJson>;
+  return objects as PrimaryData<TJson>;
 }
 
 function extractPagination(
@@ -71,15 +95,18 @@ function extractPagination(
   if (!Array.isArray(objects)) return undefined;
   const limit = finiteNumber(query?.limit);
   const offset = finiteNumber(query?.offset) ?? 0;
-  const total = isRecord(json) ? finiteNumber(json.total) : undefined;
+  const total = isRecord(json) ? paginationTotal(json.total) : undefined;
   const returned = objects.length;
+  const next = offset + returned;
   const hasMore =
     total !== undefined
-      ? offset + returned < total
-      : limit !== undefined
-        ? returned >= limit
-        : undefined;
-  const nextOffset = hasMore ? offset + returned : undefined;
+      ? next < total
+      : returned === 0
+        ? false
+        : limit !== undefined && returned >= limit
+          ? true
+          : undefined;
+  const nextOffset = hasMore && returned > 0 && Number.isSafeInteger(next) ? next : undefined;
   return {
     ...(limit === undefined ? {} : { limit }),
     offset,
@@ -107,6 +134,17 @@ function headerValue(headers: AxiosResponse["headers"], name: string): string | 
       ? (headers as AxiosHeaders).get(name)
       : headers[name];
   return value === undefined || value === null ? undefined : String(value);
+}
+
+function paginationTotal(value: unknown): number | undefined {
+  if (value === undefined) return undefined;
+  const total = typeof value === "string" && /^\d+$/.test(value.trim()) ? Number(value) : value;
+  if (typeof total !== "number" || !Number.isSafeInteger(total) || total < 0) {
+    throw new SevdeskResponseValidationError("sevdesk returned an invalid pagination total.", {
+      value
+    });
+  }
+  return total;
 }
 
 function finiteNumber(value: unknown): number | undefined {

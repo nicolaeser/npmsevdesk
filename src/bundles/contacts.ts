@@ -217,7 +217,7 @@ export class ContactsBundle {
     const result = await this.client.raw.contact.getContacts(
       asRequest<"getContacts">(
         {
-          extraQuery: contactListQuery(options)
+          query: contactListQuery(options)
         },
         requestOptions
       )
@@ -294,7 +294,7 @@ export class ContactsBundle {
       asRequest<"getContactById">(
         {
           path: { contactId: id },
-          ...(embed.length ? { extraQuery: { embed } } : {})
+          ...(embed.length ? { query: { embed: [...embed] } } : {})
         },
         requestOptions
       )

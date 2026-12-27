@@ -2,6 +2,8 @@ import {
   CheckAccountTransactionStatus,
   InvoiceType,
   createSevdeskClient,
+  normalizeCheckAccountStatus,
+  normalizeTransactionStatus,
   refs,
   type SevdeskClient,
   type SevdeskTimestamp
@@ -27,8 +29,12 @@ try {
     client.tags.list({ limit: 5, countAll: true }),
     client.textTemplates.list({ limit: 5, countAll: true, objectType: "RE" })
   ]);
-  console.log(accounts.data[0]?.id, accounts.pagination);
-  console.log(transactions.data[0]?.id, transactions.pagination);
+  // These two resources retain the wire status on each row.
+  const account = accounts.data[0];
+  const transaction = transactions.data[0];
+  if (account?.status !== undefined) console.log(normalizeCheckAccountStatus(account.status));
+  if (transaction?.status !== undefined) console.log(normalizeTransactionStatus(transaction.status));
+  console.log(transaction?.amount, transactions.pagination);
   console.log(tags.data[0]?.name, templates.data[0]?.name);
 
   const firstAccountId = Number(accounts.data[0]?.id);
@@ -67,6 +73,12 @@ try {
   }
 } finally {
   client.dispose();
+}
+
+// Read either the documented array or a single DATEV progress state.
+export async function exportProgress(sdk: SevdeskClient, hash: string) {
+  const { data } = await sdk.exports.progress(hash);
+  return Array.isArray(data) ? data : data === undefined ? [] : [data];
 }
 
 // Use exports.datevCsv for new integrations that can run asynchronously.

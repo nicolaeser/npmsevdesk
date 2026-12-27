@@ -16,6 +16,7 @@ import { adapter, jsonResponse, responseError } from "./helpers.js";
 
 describe("Axios transport", () => {
   it("authenticates, unwraps primary data, retains raw JSON and reports pagination", async () => {
+    const testToken = "test".repeat(8);
     let captured: InternalAxiosRequestConfig | undefined;
     const instance = axios.create({
       adapter: adapter((config) => {
@@ -27,7 +28,7 @@ describe("Axios transport", () => {
       })
     });
     const client = createSevdeskClient({
-      apiToken: "0123456789abcdef0123456789abcdef",
+      apiToken: testToken,
       userAgent: "test-integration/1.0",
       axiosInstance: instance
     });
@@ -50,13 +51,13 @@ describe("Axios transport", () => {
       hasMore: true
     });
     const headers = AxiosHeaders.from(captured?.headers);
-    expect(headers.get("Authorization")).toBe("0123456789abcdef0123456789abcdef");
+    expect(headers.get("Authorization")).toBe(testToken);
     expect(headers.get("X-Sevdesk-Client")).toBe("test-integration/1.0");
     expect(AxiosHeaders.from(result.raw.config.headers).has("Authorization")).toBe(false);
     const omittedRequest: undefined = result.raw.request;
     void omittedRequest;
     expect(result.raw.request).toBeUndefined();
-    expect(JSON.stringify(result.raw)).not.toContain("0123456789abcdef0123456789abcdef");
+    expect(JSON.stringify(result.raw)).not.toContain(testToken);
   });
   it("normalizes modeled validation and authentication failures", async () => {
     let status = 422;

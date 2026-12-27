@@ -8,9 +8,11 @@ import type {
   InvoiceType,
   LegacyTaxType,
   OrderType,
+  RecurringInterval,
   SendType,
   TaxRule,
   VoucherDirection,
+  VoucherRecurringInterval,
   VoucherType
 } from "../enums/domain-enums.js";
 import type {
@@ -93,9 +95,10 @@ export type SevdeskContact = Readonly<
   WithNormalizedStatus<
     Omit<
       WithIdentity<ContactWire, "Contact">,
-      "exemptVat" | "defaultDiscountPercentage" | "governmentAgency"
+      "exemptVat" | "defaultDiscountAmount" | "defaultDiscountPercentage" | "governmentAgency"
     > & {
       readonly exemptVat?: boolean;
+      readonly defaultDiscountAmount?: number;
       readonly defaultDiscountPercentage?: boolean;
       readonly governmentAgency?: boolean;
     },
@@ -137,6 +140,9 @@ export type SevdeskVoucher = Readonly<
     readonly semantic: {
       readonly voucherType?: SemanticCode<typeof VoucherType>;
       readonly direction?: SemanticCode<typeof VoucherDirection>;
+      readonly recurringInterval?:
+        | SemanticCode<typeof VoucherRecurringInterval>
+        | SemanticCode<typeof RecurringInterval>;
       readonly taxType?: SemanticCode<typeof LegacyTaxType>;
       readonly taxRule?: SemanticCode<typeof TaxRule>;
     };
@@ -173,7 +179,9 @@ export type SevdeskPart = Readonly<
 export type SevdeskUser = Readonly<WithIdentity<UserWire, "SevUser">>;
 export type SevdeskCheckAccount = Readonly<WithIdentity<CheckAccountWire, "CheckAccount">>;
 export type SevdeskTransaction = Readonly<
-  WithIdentity<TransactionWire, "CheckAccountTransaction">
+  Omit<WithIdentity<TransactionWire, "CheckAccountTransaction">, "amount"> & {
+    readonly amount?: number;
+  }
 >;
 export type SevdeskTag = Readonly<WithIdentity<TagWire, "Tag">>;
 export type SevdeskTagRelation = Readonly<WithIdentity<TagRelationWire, "TagRelation">>;
@@ -186,6 +194,11 @@ export type SevdeskTextTemplate = Readonly<
 
 export type SevdeskInvoicePosition = components["schemas"]["Model_InvoicePosResponse"];
 export type SevdeskOrderPosition = components["schemas"]["Model_OrderPosResponse"];
-export type SevdeskVoucherPosition = components["schemas"]["Model_VoucherPosResponse"];
+export type SevdeskVoucherPosition = Omit<
+  components["schemas"]["Model_VoucherPosResponse"],
+  "isAsset"
+> & {
+  readonly isAsset?: boolean;
+};
 export type SevdeskCreditNotePosition = components["schemas"]["Model_creditNotePosResponse"];
 export type SevdeskDiscount = components["schemas"]["Model_discountsResponse"];

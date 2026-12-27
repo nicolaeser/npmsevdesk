@@ -3,7 +3,7 @@ import { mapUserListResult, mapUserResult } from "../domain/result-mappers.js";
 import type { UserListResult, UserResult } from "../domain/results.js";
 import type { SevdeskIdInput } from "../types/references.js";
 import { validatePaginationLimit, validatePaginationOffset } from "../utils/validation.js";
-import { asRequest, numericId } from "./internal.js";
+import { asRequest, numericId, requireMatchingResultId } from "./internal.js";
 import type { CuratedRequestOptions } from "./types.js";
 
 export interface UserListOptions {
@@ -44,12 +44,13 @@ export class UsersBundle {
     userId: SevdeskIdInput,
     requestOptions?: CuratedRequestOptions
   ): Promise<UserResult> {
+    const id = numericId(userId, "sevUser");
     const result = await this.client.raw.sevUser.getSevUserById(
       asRequest<"getSevUserById">(
-        { path: { sevUserId: numericId(userId, "sevUser") } },
+        { path: { sevUserId: id } },
         requestOptions
       )
     );
-    return mapUserResult(result);
+    return requireMatchingResultId(mapUserResult(result), id);
   }
 }

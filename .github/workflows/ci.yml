@@ -39,7 +39,7 @@ jobs:
           cache-dependency-path: package-lock.json
 
       - name: Use repository npm version
-        run: npm install --global npm@11.17.0
+        run: npm install --global npm@12.2.3
 
       - name: Install exact dependencies
         run: npm ci
@@ -58,8 +58,7 @@ jobs:
       fail-fast: false
       matrix:
         node-version:
-          - 24.0.0
-          - 24
+          - 26.0.0
           - 26
 
     steps:
@@ -76,7 +75,7 @@ jobs:
           cache-dependency-path: package-lock.json
 
       - name: Use repository npm version
-        run: npm install --global npm@11.17.0
+        run: npm install --global npm@12.2.3
 
       - name: Install exact dependencies
         run: npm ci

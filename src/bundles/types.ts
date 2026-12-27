@@ -17,6 +17,7 @@ import type {
   SendTypeInput,
   SortDirectionInput,
   VoucherDirectionInput,
+  VoucherRecurringIntervalInput,
   VoucherStatus,
   VoucherStatusInput,
   VoucherTypeInput,
@@ -419,7 +420,7 @@ type VoucherCreateBase = Omit<
   readonly supplier?: SevdeskReference<"Contact"> | null;
   readonly document?: SevdeskReference<"Document"> | null;
   readonly costCentre?: SevdeskReference<"CostCentre">;
-  readonly recurringInterval?: RecurringIntervalInput | null;
+  readonly recurringInterval?: RecurringIntervalInput | VoucherRecurringIntervalInput | null;
   readonly supplierName?: string;
 };
 

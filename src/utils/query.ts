@@ -20,11 +20,17 @@ export function serializeQuery(
 
 export function mergeQuery(
   typed: QueryObject | undefined,
-  extra: ExtraQuery | undefined
+  extra: ExtraQuery | undefined,
+  definitions: readonly QueryParameterDefinition[] = []
 ): QueryObject | undefined {
   if (!typed && !extra) return undefined;
-  if (typed && extra) {
-    const duplicates = Object.keys(extra).filter((key) => Object.hasOwn(typed, key));
+  if (extra) {
+    const reserved = [...Object.keys(typed ?? {}), ...definitions.map(({ name }) => name)];
+    const duplicates = Object.keys(extra).filter((key) =>
+      reserved.some((name) =>
+        key === name || key.startsWith(`${name}[`) || name.startsWith(`${key}[`)
+      )
+    );
     if (duplicates.length > 0) {
       throw new SevdeskConfigurationError(
         `extraQuery duplicates typed query parameter${duplicates.length === 1 ? "" : "s"}: ${duplicates

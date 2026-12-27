@@ -233,7 +233,7 @@ export class CreditNotesBundle {
     const result = await this.client.raw.creditNote.getCreditNotes(
       asRequest<"getCreditNotes">(
         {
-          extraQuery: creditNoteListQuery(options)
+          query: creditNoteListQuery(options)
         },
         requestOptions
       )
@@ -252,7 +252,7 @@ export class CreditNotesBundle {
           query: {
             ...(id === undefined
               ? {}
-              : { "creditNote[id]": id, "creditNote[objectName]": "creditNote" }),
+              : { "creditNote[id]": id, "creditNote[objectName]": "CreditNote" }),
             ...pageQueryWithEmbed(options, "credit-note positions")
           }
         },

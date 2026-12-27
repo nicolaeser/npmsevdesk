@@ -20,6 +20,7 @@ import {
   forwardCompatibleBody,
   forwardCompatibleRequest,
   pageQuery,
+  requireMatchingResultId,
   numericId,
   wireReference
 } from "./internal.js";
@@ -77,10 +78,11 @@ export class TagsBundle {
     return mapTagListResult(result);
   }
   public async get(tagId: SevdeskIdInput, requestOptions?: CuratedRequestOptions): Promise<TagResult> {
+    const id = numericId(tagId, "tag");
     const result = await this.client.raw.tag.getTagById(
-      asRequest<"getTagById">({ path: { tagId: numericId(tagId, "tag") } }, requestOptions)
+      asRequest<"getTagById">({ path: { tagId: id } }, requestOptions)
     );
-    return mapTagResult(result);
+    return requireMatchingResultId(mapTagResult(result), id);
   }
   public async relations(
     options: TagRelationListOptions = {},

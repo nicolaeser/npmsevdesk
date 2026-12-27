@@ -1,3 +1,5 @@
+import type { OpenApiEnumValue } from "../enums/catalog.js";
+
 type WithRequired<T, K extends keyof T> = T & { [P in K]-?: T[P] };
 
 type Without<T, U> = { [P in Exclude<keyof T, keyof U>]?: never };
@@ -525,7 +527,7 @@ export interface components {
       valueDate?: string;
       entryDate?: string | null;
       paymtPurpose?: string | null;
-      amount?: number;
+      amount?: number | string;
       payeePayerName?: string | null;
       payeePayerAcctNo?: string | null;
       payeePayerBankCode?: string | null;
@@ -657,7 +659,7 @@ export interface components {
       taxNumber?: string;
       taxOffice?: string;
       exemptVat?: string;
-      defaultDiscountAmount?: number;
+      defaultDiscountAmount?: number | string | null;
       defaultDiscountPercentage?: string;
       buyerReference?: string;
       governmentAgency?: string;
@@ -1035,7 +1037,7 @@ export interface components {
       } | null;
       taxRate?: string | null;
       taxRule?: {
-        id: number;
+        id: number | OpenApiEnumValue<"#/components/schemas/Model_creditNoteResponse/properties/taxRule/properties/id/enum">;
         objectName: "TaxRule";
       };
       taxSet?: {
@@ -1094,7 +1096,7 @@ export interface components {
         objectName: "SevUser";
       };
       taxRule: {
-        id: number;
+        id: number | OpenApiEnumValue<"#/components/schemas/Model_creditNote/properties/taxRule/properties/id/enum">;
         objectName: "TaxRule";
       };
       taxRate: number;
@@ -1263,7 +1265,7 @@ export interface components {
       } | null;
       taxRate?: number | null;
       taxRule?: {
-        id: number;
+        id: number | OpenApiEnumValue<"#/components/schemas/Model_creditNoteUpdate/properties/taxRule/properties/id/enum">;
         objectName: "TaxRule";
       };
       taxSet?: {
@@ -1425,7 +1427,7 @@ export interface components {
       };
       taxRate?: string;
       taxRule?: {
-        id: number;
+        id: number | OpenApiEnumValue<"#/components/schemas/Model_InvoiceResponse/properties/taxRule/properties/id/enum">;
         objectName: "TaxRule";
       };
       taxText?: string;
@@ -1519,7 +1521,7 @@ export interface components {
       smallSettlement?: boolean | null;
       taxRate: number;
       taxRule: {
-        id: number;
+        id: number | OpenApiEnumValue<"#/components/schemas/Model_Invoice/properties/taxRule/properties/id/enum">;
         objectName: "TaxRule";
       };
       taxText: string;
@@ -1753,7 +1755,7 @@ export interface components {
       };
       taxRate?: string;
       taxRule?: {
-        id: number;
+        id: number | OpenApiEnumValue<"#/components/schemas/Model_OrderResponse/properties/taxRule/properties/id/enum">;
         objectName: "TaxRule";
       };
       taxSet?: {
@@ -1808,7 +1810,7 @@ export interface components {
       };
       taxRate: number;
       taxRule: {
-        id: number;
+        id: number | OpenApiEnumValue<"#/components/schemas/Model_Order/properties/taxRule/properties/id/enum">;
         objectName: "TaxRule";
       };
       taxSet?: {
@@ -1950,7 +1952,7 @@ export interface components {
       };
       taxRate?: number | null;
       taxRule?: {
-        id: number;
+        id: number | OpenApiEnumValue<"#/components/schemas/Model_OrderUpdate/properties/taxRule/properties/id/enum">;
         objectName: "TaxRule";
       };
       taxSet?: {
@@ -2079,7 +2081,7 @@ export interface components {
       sumDiscountsForeignCurrency?: number;
       paidAmount?: number | null;
       taxRule: {
-        id: number;
+        id: number | OpenApiEnumValue<"#/components/schemas/Model_Voucher/properties/taxRule/properties/id/enum">;
         objectName: "TaxRule";
       };
       taxType: string;
@@ -2193,7 +2195,7 @@ export interface components {
       sumDiscountsForeignCurrency?: string;
       paidAmount?: number | null;
       taxRule?: {
-        id: number;
+        id: number | OpenApiEnumValue<"#/components/schemas/Model_VoucherResponse/properties/taxRule/properties/id/enum">;
         objectName: "TaxRule";
       };
       taxType?: string | null;
@@ -2246,8 +2248,8 @@ export interface components {
         readonly objectName: "AccountingType";
       };
       taxRate: string;
-      net: boolean;
-      isAsset?: boolean;
+      net?: unknown;
+      isAsset?: unknown;
       sumNet: string;
       sumTax?: string;
       sumGross: string;
@@ -2273,7 +2275,7 @@ export interface components {
       status?: 50 | 100 | 1000;
       paidAmount?: number | null;
       taxRule?: {
-        id: number;
+        id: number | OpenApiEnumValue<"#/components/schemas/Model_VoucherUpdate/properties/taxRule/properties/id/enum">;
         objectName: "TaxRule";
       };
       taxType?: string;
@@ -2641,10 +2643,7 @@ export interface components {
       status: "100";
       smallSettlement?: boolean | null;
       taxRate?: number;
-      taxRule?: {
-        id: number;
-        objectName: "TaxRule";
-      };
+      taxRule?: components["schemas"]["Model_Invoice"]["taxRule"];
       taxText?: string;
       taxType?: "default" | "eu" | "noteu" | "custom" | "ss";
       taxSet?: {
@@ -2684,10 +2683,7 @@ export interface components {
       propertyIsEInvoice?: boolean | null;
       mapAll: boolean;
     }) & (OneOf<[{
-      taxRule: {
-        id: number;
-        objectName: "TaxRule";
-      };
+      taxRule: components["schemas"]["Model_Invoice"]["taxRule"];
     }, {
       taxType: "default" | "eu" | "noteu" | "custom" | "ss";
     }]>);
@@ -2724,10 +2720,7 @@ export interface components {
         id: number;
         objectName: "SevUser";
       };
-      taxRule?: {
-        id: number;
-        objectName: "TaxRule";
-      };
+      taxRule?: components["schemas"]["Model_creditNote"]["taxRule"];
       taxRate?: number;
       taxSet?: {
         id: number;
@@ -2752,10 +2745,7 @@ export interface components {
       sendType?: "VPR" | "VPDF" | "VM" | "VP" | null;
       creditNoteType?: string;
     }) & OneOf<[{
-      taxRule: {
-        id: number;
-        objectName: "TaxRule";
-      };
+      taxRule: components["schemas"]["Model_creditNote"]["taxRule"];
     }, {
       taxType: string;
     }]>;
@@ -2788,10 +2778,7 @@ export interface components {
         objectName: "SevUser";
       };
       taxRate?: number;
-      taxRule?: {
-        id: number;
-        objectName: "TaxRule";
-      };
+      taxRule?: components["schemas"]["Model_Order"]["taxRule"];
       taxSet?: {
         id: number;
         objectName: "TaxSet";
@@ -2810,10 +2797,7 @@ export interface components {
         objectName: "Order";
       } | null;
     }) & OneOf<[{
-      taxRule: {
-        id: number;
-        objectName: "TaxRule";
-      };
+      taxRule: components["schemas"]["Model_Order"]["taxRule"];
     }, {
       taxType: string;
     }]>;
@@ -2849,10 +2833,7 @@ export interface components {
       sumDiscounts?: number;
       sumDiscountsForeignCurrency?: number;
       paidAmount?: number | null;
-      taxRule?: {
-        id: number;
-        objectName: "TaxRule";
-      };
+      taxRule?: components["schemas"]["Model_Voucher"]["taxRule"];
       taxType?: string;
       creditDebit: "C" | "D";
       voucherType: "VOU" | "RV";
@@ -2881,10 +2862,7 @@ export interface components {
         objectName: "CostCentre";
       };
     }) & OneOf<[{
-      taxRule: {
-        id: number;
-        objectName: "TaxRule";
-      };
+      taxRule: components["schemas"]["Model_Voucher"]["taxRule"];
     }, {
       taxType: string;
     }]>;
@@ -4608,9 +4586,9 @@ export interface operations {
     responses: {
       200: {
         content: {
-          "application/json": {
-            objects?: components["schemas"]["Model_creditNoteResponse"][];
-          };
+          "application/json":
+            | { objects?: components["schemas"]["Model_creditNoteResponse"][] }
+            | components["schemas"]["Model_creditNoteResponse"];
         };
       };
       400: {
@@ -5139,7 +5117,9 @@ export interface operations {
       200: {
         content: {
           "application/json": {
-            objects?: components["schemas"]["Export_Progress_Data"][];
+            objects?:
+              | components["schemas"]["Export_Progress_Data"][]
+              | Required<components["schemas"]["Export_Progress_Data"]>;
           };
         };
       };

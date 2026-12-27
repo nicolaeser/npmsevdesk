@@ -149,7 +149,7 @@ export class OrdersBundle {
     const result = await this.client.raw.order.getOrders(
       asRequest<"getOrders">(
         {
-          extraQuery: orderListQuery(options)
+          query: orderListQuery(options)
         },
         requestOptions
       )

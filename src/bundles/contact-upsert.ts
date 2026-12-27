@@ -9,8 +9,8 @@ import {
   type LegacyTaxTypeInput
 } from "../enums/domain-enums.js";
 import type { SevdeskReference } from "../types/references.js";
-import { SevdeskLookupNotFoundError } from "../lookup/errors.js";
-import { SevdeskConfigurationError } from "../utils/errors.js";
+import { resolveContact } from "../lookup/lookup.js";
+import { SevdeskConfigurationError, SevdeskResponseValidationError } from "../utils/errors.js";
 import { validateFinitePayload } from "../utils/validation.js";
 import { assertContactKindMatches } from "./contact-kind.js";
 import type { ContactsBundle } from "./contacts.js";
@@ -247,16 +247,21 @@ export class ContactUpsertModule {
       { readonly contactId?: number }
     >("contacts.upsert");
     let existing: SevdeskContact | undefined;
+    context.currentOperationId = "getContacts";
     try {
-      const lookup = await this.client.lookup.contact({ customerNumber }, requestOptions);
-      appendLookupPages(context, lookup.pages);
-      existing = lookup.data;
+      const lookup = await resolveContact(
+        this.client,
+        { customerNumber },
+        true,
+        requestOptions,
+        (page) => appendLookupPage(context, page)
+      );
+      existing = lookup?.data;
     } catch (error) {
-      if (error instanceof SevdeskLookupNotFoundError) {
-        appendLookupPages(context, error.pages as readonly ContactListResult[]);
-      } else {
-        throw error;
+      if (error instanceof RangeError || error instanceof SevdeskResponseValidationError) {
+        throw context.error(error);
       }
+      throw error;
     }
     if (existing === undefined) {
       const createInput = withMatchedCustomerNumber<TCreate>(input.create, customerNumber);
@@ -352,20 +357,18 @@ function withMatchedCustomerNumber<const TCreate extends CompleteContactInput>(
   } as TCreate;
 }
 
-function appendLookupPages(
+function appendLookupPage(
   context: WorkflowContext<"contacts.upsert", AnyContactUpsertOperationId>,
-  pages: readonly ContactListResult[]
+  page: ContactListResult
 ): void {
-  for (const page of pages) {
-    context.steps.push({
-      name: "find contact by customer number",
-      operationId: "getContacts",
-      status: page.response.status,
-      data: page.objects,
-      json: page.json,
-      raw: page.raw
-    } satisfies WorkflowStepFor<"getContacts">);
-  }
+  context.steps.push({
+    name: "find contact by customer number",
+    operationId: "getContacts",
+    status: page.response.status,
+    data: page.objects,
+    json: page.json,
+    raw: page.raw
+  } satisfies WorkflowStepFor<"getContacts">);
 }
 
 export function buildContactUpdatePayload(

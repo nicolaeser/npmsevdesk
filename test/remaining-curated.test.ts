@@ -140,7 +140,7 @@ describe("curated check accounts", () => {
     const imported = await client.checkAccounts.createFileImport({
       name: "Bank",
       importType: "CSV",
-      iban: "DE89370400440532013000"
+      iban: "DE00000000000000000001"
     });
     expect(imported.data.id).toBe("13");
     const updated = await client.checkAccounts.update(11, { name: "Cash desk" });
@@ -164,7 +164,7 @@ describe("curated check accounts", () => {
         method: "post",
         url: "/CheckAccount/Factory/fileImportAccount",
         retry: false,
-        body: { name: "Bank", importType: "CSV", iban: "DE89370400440532013000" }
+        body: { name: "Bank", importType: "CSV", iban: "DE00000000000000000001" }
       },
       {
         method: "put",

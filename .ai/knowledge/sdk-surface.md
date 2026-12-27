@@ -27,8 +27,9 @@ Load this when adopting the package or choosing between curated, lookup, tax, an
   With `includeItself`, related objects can include the order itself. `orderPositions`
   manages individual positions and accepts an optional order filter on `list`.
   `creditNotes.listPositions` and `vouchers.listPositions` allow an optional parent ID.
-  The credit note filter sends `creditNote[objectName]=creditNote`, while the response
-  reference uses `CreditNote`. See `examples/17-positions.ts` and `test/positions-api.test.ts`.
+  The curated credit note filter sends `creditNote[objectName]=CreditNote` to match the
+  parent reference. The embed name stays `creditNote`. Raw queries preserve caller values.
+  See `src/bundles/credit-notes.ts`, `examples/17-positions.ts` and `test/positions-api.test.ts`.
 - `vouchers.listPositions` and `vouchers.create` return position `isAsset` and `net` as booleans
   in `result.data` when sevdesk sends a boolean, 1/0 or their string forms. An unrecognized
   `isAsset` is omitted and an unrecognized `net` stays as sent. Through 0.5.0 both kept their

@@ -35,7 +35,7 @@ if (typeof releaseTag === "string" && /^v\d/u.test(releaseTag) && releaseTag !==
   errors.push(`release tag must be exactly "v${version}", received "${releaseTag}".`);
 }
 
-expectEqual(packageJson.engines?.node, ">=24.0.0", "engines.node");
+expectEqual(packageJson.engines?.node, ">=26.0.0", "engines.node");
 expectEqual(packageJson.engines?.npm, ">=11.5.1", "engines.npm");
 expectEqual(packageJson.type, "module", "type");
 expectEqual(packageJson.sideEffects, false, "sideEffects");
@@ -46,8 +46,8 @@ expectEqual(
   "https://registry.npmjs.org/",
   "publishConfig.registry"
 );
-if (!Number.isSafeInteger(nodeMajor) || nodeMajor < 24) {
-  errors.push(`release verification requires Node.js 24 or newer, received ${process.version}.`);
+if (!Number.isSafeInteger(nodeMajor) || nodeMajor < 26) {
+  errors.push(`release verification requires Node.js 26 or newer, received ${process.version}.`);
 }
 if (packageJson.private === true) {
   errors.push("package.json must not be private for a public npm release.");

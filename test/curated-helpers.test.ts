@@ -71,7 +71,7 @@ describe("sequence formatting", () => {
           });
           return jsonResponse(config, {
             objects: {
-              id: "13272523",
+              id: "42",
               objectName: "SevSequence",
               forObject: "Invoice",
               format: "RE-%YYYY-%MM-%NUMBER",
@@ -137,13 +137,13 @@ describe("curated users", () => {
           if (String(config.url) === "/SevUser" && config.method === "get") {
             expect(config.params).toMatchObject({ limit: 1, countAll: true });
             return jsonResponse(config, {
-              objects: [{ id: "1530926", objectName: "SevUser", role: "admin" }],
+              objects: [{ id: "7", objectName: "SevUser", role: "admin" }],
               total: 1
             });
           }
-          if (String(config.url).includes("/SevUser/1530926")) {
+          if (String(config.url).includes("/SevUser/7")) {
             return jsonResponse(config, {
-              objects: [{ id: 1530926, objectName: "SevUser", role: "admin" }]
+              objects: [{ id: 7, objectName: "SevUser", role: "admin" }]
             });
           }
           return jsonResponse(config, { objects: [] });
@@ -151,11 +151,11 @@ describe("curated users", () => {
       })
     });
     const listed = await client.users.list({ limit: 1, countAll: true });
-    expect(listed.data[0]?.id).toBe("1530926");
+    expect(listed.data[0]?.id).toBe("7");
     expect(listed.pagination.total).toBe(1);
-    const one = await client.users.get(1530926);
+    const one = await client.users.get(7);
     expect(one.data.objectName).toBe("SevUser");
-    expect(one.data.id).toBe("1530926");
+    expect(one.data.id).toBe("7");
   });
 });
 

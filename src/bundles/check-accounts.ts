@@ -24,6 +24,7 @@ import {
   forwardCompatibleBody,
   forwardCompatibleRequest,
   pageQuery,
+  requireMatchingResultId,
   numericId
 } from "./internal.js";
 import type { CuratedRequestOptions, RequireAtLeastOne, WorkflowActionReceipt } from "./types.js";
@@ -78,13 +79,14 @@ export class CheckAccountsBundle {
     checkAccountId: SevdeskIdInput,
     requestOptions?: CuratedRequestOptions
   ): Promise<CheckAccountResult> {
+    const id = numericId(checkAccountId, "check account");
     const result = await this.client.raw.checkAccount.getCheckAccountById(
       asRequest<"getCheckAccountById">(
-        { path: { checkAccountId: numericId(checkAccountId, "check account") } },
+        { path: { checkAccountId: id } },
         requestOptions
       )
     );
-    return mapCheckAccountResult(result);
+    return requireMatchingResultId(mapCheckAccountResult(result), id);
   }
   public async createClearing(
     input: ClearingAccountCreateInput,

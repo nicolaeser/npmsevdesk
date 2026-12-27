@@ -52,7 +52,7 @@ import {
   resolveEInvoiceReference
 } from "./builders.js";
 import type { components } from "../types/openapi.js";
-import type { InvoiceEmbedInput, InvoicePositionEmbedInput } from "./embed.js";
+import type { InvoiceEmbed, InvoiceEmbedInput, InvoicePositionEmbedInput } from "./embed.js";
 import { invoiceListQuery } from "./filters.js";
 import type { DocumentLayoutInput, SetLayoutWorkflowResult } from "./layout.js";
 import {
@@ -369,7 +369,7 @@ export class InvoicesBundle {
     const result = await this.client.raw.invoice.getInvoices(
       asRequest<"getInvoices">(
         {
-          extraQuery: invoiceListQuery(options)
+          query: invoiceListQuery(options)
         },
         requestOptions
       )
@@ -381,6 +381,7 @@ export class InvoicesBundle {
     options: InvoicePositionListOptions = {},
     requestOptions?: CuratedRequestOptions
   ): Promise<InvoicePositionListResult> {
+    const id = numericId(invoiceId, "invoice");
     const limit =
       options.limit === undefined
         ? undefined
@@ -393,7 +394,7 @@ export class InvoicesBundle {
     const result = await this.client.raw.invoice.getInvoicePositionsById(
       asRequest<"getInvoicePositionsById">(
         {
-          path: { invoiceId: numericId(invoiceId, "invoice") },
+          path: { invoiceId: id },
           query: {
             ...(limit === undefined ? {} : { limit }),
             ...(offset === undefined ? {} : { offset }),
@@ -404,7 +405,11 @@ export class InvoicesBundle {
         requestOptions
       )
     );
-    return mapInvoicePositionListResult(result);
+    const mapped = mapInvoicePositionListResult(result);
+    for (const position of mapped.data) {
+      if (position.invoice !== undefined) requirePositionOwner(position.invoice, "Invoice", id);
+    }
+    return mapped;
   }
   public async get(
     invoiceId: SevdeskIdInput,
@@ -416,7 +421,7 @@ export class InvoicesBundle {
       asRequest<"getInvoiceById">(
         {
           path: { invoiceId: id },
-          ...(embed.length ? { extraQuery: { embed } } : {})
+          ...(embed.length ? { query: { embed: [...embed] as InvoiceEmbed[] } } : {})
         },
         requestOptions
       )

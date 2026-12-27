@@ -26,6 +26,7 @@ import {
   forwardCompatibleBody,
   forwardCompatibleRequest,
   numericEnumCode,
+  requireMatchingResultId,
   numericId
 } from "./internal.js";
 import type { ForwardCompatibleBody } from "./internal.js";
@@ -161,10 +162,11 @@ export class PartsBundle {
     partId: SevdeskIdInput,
     requestOptions?: CuratedRequestOptions
   ): Promise<PartResult> {
+    const id = numericId(partId, "part");
     const result = await this.client.raw.part.getPartById(
-      asRequest<"getPartById">({ path: { partId: numericId(partId, "part") } }, requestOptions)
+      asRequest<"getPartById">({ path: { partId: id } }, requestOptions)
     );
-    return mapPartResult(result);
+    return requireMatchingResultId(mapPartResult(result), id);
   }
   public async getStock(
     partId: SevdeskIdInput,

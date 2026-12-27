@@ -1,5 +1,6 @@
 import type { SevdeskClient } from "../client/sevdesk-client.js";
 import type { CuratedRequestOptions } from "../bundles/types.js";
+import type { ContactListResult } from "../domain/results.js";
 import type { SevdeskContact, SevdeskCostCentre } from "../domain/models.js";
 import { normalizeNamed } from "../domain/normalizers.js";
 import { normalizeSevdeskId } from "../types/references.js";
@@ -42,14 +43,14 @@ export class LookupModule {
     criteria: ContactLookupCriteria,
     requestOptions?: CuratedRequestOptions
   ): Promise<ContactLookupResult> {
-    const result = await this.resolveContact(criteria, false, requestOptions);
+    const result = await resolveContact(this.client, criteria, false, requestOptions);
     return result as ContactLookupResult;
   }
   public async findContact(
     criteria: ContactLookupCriteria,
     requestOptions?: CuratedRequestOptions
   ): Promise<ContactLookupResult | undefined> {
-    return this.resolveContact(criteria, true, requestOptions);
+    return resolveContact(this.client, criteria, true, requestOptions);
   }
   public async checkAccount(
     criteria: CheckAccountLookupCriteria,
@@ -102,30 +103,6 @@ export class LookupModule {
     requestOptions?: CuratedRequestOptions
   ): Promise<StaticCountryLookupResult | undefined> {
     return this.resolveCountry(criteria, true, requestOptions);
-  }
-  private resolveContact(
-    criteria: ContactLookupCriteria,
-    optional: boolean,
-    requestOptions?: CuratedRequestOptions
-  ): Promise<ContactLookupResult | undefined> {
-    const customerNumber = requireLookupString(criteria.customerNumber, "contact customer number");
-    const exactCriteria = { customerNumber } satisfies ContactLookupCriteria;
-    return resolveUnique({
-      resource: "Contact",
-      criteria: exactCriteria,
-      optional,
-      fetchPage: (page) =>
-        this.client.contacts.list(
-          {
-            customerNumber,
-            depth: "all",
-            ...page
-          },
-          requestOptions
-        ),
-      matches: (contact: SevdeskContact) => contact.customerNumber === customerNumber,
-      normalize: (contact: SevdeskContact) => contact
-    });
   }
   private resolveCheckAccount(
     criteria: CheckAccountLookupCriteria,
@@ -231,6 +208,31 @@ export class LookupModule {
       normalize: normalizeStaticCountry
     });
   }
+}
+
+export function resolveContact(
+  client: SevdeskClient,
+  criteria: ContactLookupCriteria,
+  optional: boolean,
+  requestOptions?: CuratedRequestOptions,
+  onPage?: (page: ContactListResult) => void
+): Promise<ContactLookupResult | undefined> {
+  const customerNumber = requireLookupString(criteria.customerNumber, "contact customer number");
+  return resolveUnique({
+    resource: "Contact",
+    criteria: { customerNumber },
+    optional,
+    fetchPage: async (page) => {
+      const result = await client.contacts.list(
+        { customerNumber, depth: "all", ...page },
+        requestOptions
+      );
+      onPage?.(result);
+      return result;
+    },
+    matches: (contact: SevdeskContact) => contact.customerNumber === customerNumber,
+    normalize: (contact: SevdeskContact) => contact
+  });
 }
 
 interface ResolveUniqueInput<

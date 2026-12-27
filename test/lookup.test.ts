@@ -154,7 +154,7 @@ describe("exact lookup resolvers", () => {
                 id: "2",
                 objectName: "CheckAccount",
                 name: "Bank",
-                iban: "de02 1005 0000 0054 5404 02"
+                iban: "de00 0000 0000 0000 0000 01"
               }
             ],
             total: 2
@@ -163,11 +163,11 @@ describe("exact lookup resolvers", () => {
       })
     });
     const result = await client.lookup.checkAccount(
-      { iban: "DE02100500000054540402" },
+      { iban: "DE00000000000000000001" },
       { signal: controller.signal, retry: false }
     );
     expect(result.data).toMatchObject({ id: "2", objectName: "CheckAccount", name: "Bank" });
-    expect(result.criteria).toEqual({ iban: "DE02100500000054540402" });
+    expect(result.criteria).toEqual({ iban: "DE00000000000000000001" });
     expect(result.pages).toHaveLength(2);
     expect(offsets).toEqual([0, 1]);
   });
@@ -286,7 +286,7 @@ describe("exact lookup resolvers", () => {
       SevdeskConfigurationError
     );
     await expect(
-      client.lookup.checkAccount({ iban: "DE02100500000054540402", name: "Bank" } as never)
+      client.lookup.checkAccount({ iban: "DE00000000000000000001", name: "Bank" } as never)
     ).rejects.toBeInstanceOf(SevdeskConfigurationError);
     await expect(client.lookup.checkAccount({} as never)).rejects.toBeInstanceOf(
       SevdeskConfigurationError

@@ -28,6 +28,7 @@ import {
   forwardCompatibleBody,
   forwardCompatibleRequest,
   numericEnumCode,
+  requireMatchingResultId,
   numericId,
   wireReference
 } from "./internal.js";
@@ -101,13 +102,14 @@ export class TransactionsBundle {
     transactionId: SevdeskIdInput,
     requestOptions?: CuratedRequestOptions
   ): Promise<TransactionResult> {
+    const id = numericId(transactionId, "transaction");
     const result = await this.client.raw.checkAccountTransaction.getCheckAccountTransactionById(
       asRequest<"getCheckAccountTransactionById">(
-        { path: { checkAccountTransactionId: numericId(transactionId, "transaction") } },
+        { path: { checkAccountTransactionId: id } },
         requestOptions
       )
     );
-    return mapTransactionResult(result);
+    return requireMatchingResultId(mapTransactionResult(result), id);
   }
   public async create(
     input: TransactionCreateInput,

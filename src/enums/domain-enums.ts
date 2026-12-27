@@ -228,6 +228,19 @@ export const RecurringInterval = {
   EVERY_FIVE_YEARS: "P5Y"
 } as const;
 
+export const VoucherRecurringInterval = {
+  WEEKLY: "P0Y0M1W",
+  EVERY_TWO_WEEKS: "P0Y0M2W",
+  MONTHLY: "P0Y1M0W",
+  QUARTERLY: "P0Y3M0W",
+  SEMIANNUALLY: "P0Y6M0W",
+  YEARLY: "P1Y0M0W",
+  EVERY_TWO_YEARS: "P2Y0M0W",
+  EVERY_THREE_YEARS: "P3Y0M0W",
+  EVERY_FOUR_YEARS: "P4Y0M0W",
+  EVERY_FIVE_YEARS: "P5Y0M0W"
+} as const;
+
 export const TextTemplateCategory = {
   DOCUMENT: "DOCUMENT",
   LETTER: "LETTER",
@@ -306,7 +319,9 @@ export type EnumDomain<TMap extends EnumMap> = TMap extends typeof InvoiceStatus
                                                           ? "DocumentStatus"
                                                           : TMap extends typeof EInvoiceReferenceType
                                                             ? "EInvoiceReferenceType"
-                                                            : never;
+                                                            : TMap extends typeof VoucherRecurringInterval
+                                                              ? "VoucherRecurringInterval"
+                                                              : never;
 
 type WidenEnumValue<TValue> =
   (TValue extends string ? string : never) | (TValue extends number ? number : never);
@@ -419,6 +434,7 @@ const enumDomainByMap = new Map<EnumMap, string>([
   [ContactDepth, "ContactDepth"],
   [SortDirection, "SortDirection"],
   [RecurringInterval, "RecurringInterval"],
+  [VoucherRecurringInterval, "VoucherRecurringInterval"],
   [TextTemplateCategory, "TextTemplateCategory"],
   [TextTemplateTextType, "TextTemplateTextType"]
 ]);
@@ -443,6 +459,9 @@ export function resolveEnumValueStrict(
       throw new TypeError(
         `Raw enum code domain "${input.domain}" cannot be used with "${expectedDomain ?? "an unregistered enum map"}".`
       );
+    }
+    if (typeof input.value !== typeof Object.values(values)[0]) {
+      throw new TypeError(`Invalid raw code type for ${expectedDomain}.`);
     }
     return input.value;
   }
@@ -561,6 +580,10 @@ export type SortDirectionInput =
 export type RecurringIntervalValue = EnumValue<typeof RecurringInterval>;
 export type RecurringIntervalInput =
   EnumInput<typeof RecurringInterval> | RawEnumCode<"RecurringInterval", string>;
+export type VoucherRecurringIntervalValue = EnumValue<typeof VoucherRecurringInterval>;
+export type VoucherRecurringIntervalInput =
+  | EnumInput<typeof VoucherRecurringInterval>
+  | RawEnumCode<"VoucherRecurringInterval", string>;
 export type TextTemplateCategoryValue = EnumValue<typeof TextTemplateCategory>;
 export type TextTemplateCategoryInput =
   EnumInput<typeof TextTemplateCategory> | RawEnumCode<"TextTemplateCategory", string>;

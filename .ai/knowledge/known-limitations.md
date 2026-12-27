@@ -9,8 +9,8 @@ before acting. An entry must be removed when its underlying gap is closed.
 
 ## Declared Node range exceeds the CI matrix
 
-The engine range `>=24.0.0` declares compatibility with future Node majors. CI tests the 24.0.0
-floor, the current Node 24 release, and current Node 26. Later majors are not covered by
+The engine range `>=26.0.0` declares compatibility with future Node majors. CI tests the 26.0.0
+floor and the current Node 26 release. Later majors are not covered by
 repository CI. Evidence: `package.json`, `.github/workflows/ci.yml`, and
 `.github/scripts/verify-release.mjs`.
 
@@ -26,9 +26,8 @@ A published npm version can be published only once. `dev/<topic>` branches are n
 channel. `development` stamps `YYYY.M.D-vdev.<sha7>` from the commit date and the first 7 SHA
 characters, then publishes that prerelease with dist-tag `dev`. The version does not keep the
 `package.json` release number. Month and day are unpadded because SemVer forbids leading zeros,
-and an all-digit SHA is prefixed with `s` for the same reason. A separate `dev-<sha7>` dist-tag
-is not set: trusted publishing does not grant dist-tag access, and the pinned npm 11.17.0 is
-below the 11.21.0 CLI that can do it. The version string is the pin. `main` publishes the stable
+and an all-digit SHA is prefixed with `s` for the same reason. Use the complete prerelease version
+to pin a development build. `main` publishes the stable
 `package.json` version as `latest`. `latest` is not moved onto a version first published as `dev`.
 Evidence: `.github/scripts/channel-version.mjs`, `.github/scripts/resolve-publish.mjs`, and
 `.github/workflows/publish.yml`.
@@ -100,13 +99,6 @@ wire values when sevdesk returns them. Whether the public API saves and returns
 confirmed with a live tenant. Evidence: `src/enums/domain-enums.ts`, `src/bundles/builders.ts`,
 `src/bundles/invoices.ts`, `src/bundles/credit-notes.ts`, `src/domain/normalizers.ts`, and
 `src/types/openapi.ts`.
-
-## Build tooling is held below tsup 9
-
-tsup 9 requires Node.js `^24.11.0`, but the CI Node.js 24.0.0 job runs `npm run build`, so tsup
-stays on 8.x until that floor changes. Dependabot ignores semver-major tsup updates for the same
-reason. Evidence: `package.json#devDependencies`, `.github/dependabot.yml`, and
-`.github/workflows/ci.yml`.
 
 ## Vendor render schema still describes page images
 

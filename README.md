@@ -2,11 +2,19 @@ Agents should start at `.ai/BASE.md`.
 
 # npmsevdesk
 
-Unofficial TypeScript SDK for the [sevdesk](https://sevdesk.de) API. Axios-based, ESM and CommonJS, Node.js 24+. Not affiliated with sevdesk GmbH.
+Unofficial TypeScript SDK for the [sevdesk](https://sevdesk.de) API. Axios-based, ESM and CommonJS, Node.js 26+. Not affiliated with sevdesk GmbH.
 
 ```sh
 npm install npmsevdesk
 ```
+
+## Upgrading from 0.6
+
+Version 0.7 requires Node.js 26 or newer. Upgrade your development, CI and production runtimes before updating the SDK. Projects on Node.js 24 can stay on `npmsevdesk@0.6.0`.
+
+- Treat a failed [pagination](#pagination) scan as incomplete. Repeated pages, overlapping IDs and inconsistent totals now stop the scan. Use one `vouchers.listAccountingTypes()` call for bookkeeping 1.0 accounts.
+- Review [response types](#reading-responses) for amounts, tax rule IDs, credit notes and DATEV progress. Check that a voucher position's `net` value is a boolean before using it.
+- Move any declared filters from `extraQuery` to `query`. Duplicate filter names now fail before the request.
 
 ## Quick start
 
@@ -40,11 +48,43 @@ client.dispose();
 
 Prefer `exports.datevCsv()` over the deprecated synchronous `exports.legacyDatevCsv()`. The raw `invoice.updateStatus` operation is deprecated because sevdesk has announced removal of `changeStatus`. Use the invoice action that matches your intent, such as `book`, `markAsSent` or `resetToDraft`.
 
-Curated `result.data` is the normalized view. `objects`, `json`, and `raw` stay wire-shaped. Status is `{ status, statusCode, statusKnown }`. Other coded fields live under `semantic.<field>`.
+Use `query` for declared parameters. Reserve `extraQuery` for additional filters. For example, an invoice query with a `contact` filter cannot also set `extraQuery["contact[id]"]`. The client checks reserved names even when you omit the typed filter.
+
+For recurring vouchers, `VoucherRecurringInterval.MONTHLY` sends `"P0Y1M0W"` from the [sevdesk voucher schema](https://api.sevdesk.de/openapi.yaml). The voucher description also lists short forms. Existing `RecurringInterval.MONTHLY` and `"monthly"` inputs still send `"P0Y1M"`. Both forms read back as `semantic.recurringInterval.name === "MONTHLY"` with the original code. See `examples/01-client-and-enums.ts`.
+
+## Reading responses
+
+Curated `result.data` is the normalized view. `objects`, `json` and `raw` retain the wire values. Getters verify the requested ID. Invoice position reads also check the parent invoice when sevdesk includes it.
+
+- Contacts, documents such as invoices and orders, and parts with a status use `{ status, statusCode, statusKnown }`. Other modeled codes live under `semantic.<field>`. Unknown numeric codes keep their numeric value.
+- Document `taxRule.id` can be a number or a documented string ID. Use `semantic.taxRule` for the numeric rule code and its name. The curated builders still send numeric IDs.
+- Check accounts and transactions retain their optional wire `status` for compatibility. When present, pass it to `normalizeCheckAccountStatus` or `normalizeTransactionStatus` from `npmsevdesk` for the same three fields. For example, `"100"` means `ACTIVE` for an account and `CREATED` for a transaction. See `examples/14-remaining-curated.ts`.
+- Transaction `amount` and contact `defaultDiscountAmount` are optional numbers in curated data. Raw responses can contain numbers or decimal strings. A contact discount of `null` stays in the wire response and is omitted from curated data. An explicit zero remains zero. Use the original decimal string when exact decimal arithmetic is required. Invalid amounts raise `SevdeskResponseValidationError`.
+- `client.exports.progress(hash)` returns an array of progress states or a single state with `current` and `total`. Use `Array.isArray(result.data)` to distinguish the two forms. See `examples/14-remaining-curated.ts`.
+- An omitted optional `objects` array on a raw read gives `undefined` in `data` and `objects`. Curated collection reads require an array. A raw `updatecreditNote` response can contain a single credit note or wrap an array in `objects`. Check `Array.isArray(result.data)` before using array methods.
+
+## Pagination
+
+Use `paginate` to process pages as they arrive or `fetchAll` to collect `items`, `pages`, `json` and `raw`. Pass the helper's `limit`, `offset` and `countAll` through to each request.
+
+```ts
+import { fetchAll } from "npmsevdesk";
+
+const positions = await fetchAll(
+  (page) => client.vouchers.listPositions(voucherId, page),
+  { limit: 50, maxPages: 100 }
+);
+```
+
+Both helpers default to a limit of 100, offset 0 and a maximum of 10,000 pages. They advance by the number of rows returned because the server can cap the page size. They stop at the reported total. Without a total, they continue past short pages until an empty page arrives. That final page counts toward `maxPages`.
+
+A reported total must be a nonnegative safe integer. The SDK also accepts decimal integer strings on the wire. The helpers remember the total if later pages omit it. They throw `RangeError` if it changes, the rows exceed it, a page is empty too early, or the scan exceeds `maxPages`. A malformed wire total raises `SevdeskResponseValidationError`. A short nonempty page without a total leaves `pagination.hasMore` undefined. An empty page never advertises the same offset again.
+
+The helpers assume unique entities, including within a page. For example, IDs `"001"` and `1` match unless both rows specify different `objectName` values. For rows without IDs, identical pages are indistinguishable from an ignored offset. A repeated identity or repeated page raises `RangeError` before `paginate` yields that page. Treat earlier pages as incomplete on failure. `fetchAll` rejects without returning a partial collection. Payment booking by selector and contact upsert stop before writing if the lookup fails.
 
 ## Voucher positions and assets
 
-Read `position.isAsset` from `result.data` after `vouchers.listPositions(id)` or from `result.data.positions` after `vouchers.create(...)`. Check for `true`, `false` or `undefined` (missing or unrecognized). `net` becomes a boolean too, but an unrecognized value stays as sevdesk sent it. When upgrading from 0.5.0, replace comparisons of either field with `"1"` or `"0"`. For a raw row, use `readVoucherPositionAsset(row)` from `npmsevdesk`. It accepts booleans, 1/0 and their string forms, including `"false"`. Never use `Boolean(row.isAsset)` on wire data. Factory inputs take booleans.
+Read `position.isAsset` from `result.data` after `vouchers.listPositions(id)` or from `result.data.positions` after `vouchers.create(...)`. Check for `true`, `false` or `undefined` (missing or unrecognized). Recognized `net` values become booleans. Other values stay as sevdesk sent them, so narrow `net` with `typeof position.net === "boolean"` before use. When upgrading from 0.5.0, replace comparisons of either field with `"1"` or `"0"`. For a raw row, use `readVoucherPositionAsset(row)` from `npmsevdesk`. It accepts booleans, 1/0 and their string forms, including `"false"`. Never use `Boolean(row.isAsset)` on wire data. Factory inputs take booleans.
 
 For a bookkeeping 2.0 expense voucher, reuse the tenant's ReceiptGuidance across positions.
 
@@ -61,6 +101,8 @@ const lines = page.data.map((position) => ({
 ```
 
 Only a unique `accountDatev.id` match yields `match.guidance`, including the account number, name when available, and allowed tax rules. Otherwise inspect `match.reason`. Use `client.taxes.getProfile()` to identify the bookkeeping system. For 1.0, embed `accountingType`. The [sevdesk OpenAPI](https://api.sevdesk.de/openapi.yaml) mentions GET `AccountingType` in the voucher description without a response schema. `client.vouchers.listAccountingTypes()` checks the reference identity and leaves additional fields typed as `unknown`.
+
+Pagination support for `GET /AccountingType` is undocumented. Example 20 reads it once and flags positions without a unique match in that response for review. A missing match does not establish that the account is absent from the tenant.
 
 The flag records whether sevdesk treats the position as a depreciable asset. The OpenAPI defines no GWG (low-value asset) flag or dedicated asset register operation. Account guidance alone cannot establish asset status, depreciation or tax treatment.
 
@@ -120,5 +162,5 @@ Copy-paste programs live in `examples/`. They compile against the public package
 
 ## Requirements
 
-Node.js 24 or newer. CI tests Node.js 24.0.0, the current Node.js 24 release, and Node.js 26.
+Node.js 26 or newer. CI tests Node.js 26.0.0 and the latest Node.js 26 release.
 Axios is the only runtime dependency.

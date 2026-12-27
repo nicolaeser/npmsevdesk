@@ -6,9 +6,11 @@ import {
   InvoiceType,
   LegacyTaxType,
   OrderType,
+  RecurringInterval,
   SendType,
   TaxRule,
   VoucherDirection,
+  VoucherRecurringInterval,
   VoucherType,
   type EnumMap
 } from "../enums/domain-enums.js";
@@ -54,6 +56,7 @@ export function normalizeContact(
     objectName: _objectName,
     status,
     exemptVat,
+    defaultDiscountAmount,
     defaultDiscountPercentage,
     governmentAgency,
     ...contact
@@ -73,6 +76,11 @@ export function normalizeContact(
     ...(exemptVat === undefined
       ? {}
       : { exemptVat: normalizeBoolean(exemptVat, "contact.exemptVat") }),
+    ...(defaultDiscountAmount == null
+      ? {}
+      : {
+          defaultDiscountAmount: decimalAmount(defaultDiscountAmount, "contact.defaultDiscountAmount")
+        }),
     ...(defaultDiscountPercentage === undefined
       ? {}
       : {
@@ -202,6 +210,14 @@ export function normalizeVoucher(
   requireObjectName(_objectName, "Voucher", "voucher");
   const voucherType = semanticCode(voucher.voucherType, VoucherType, "voucher.voucherType");
   const direction = semanticCode(voucher.creditDebit, VoucherDirection, "voucher.creditDebit");
+  const interval = semanticCode(
+    voucher.recurringInterval,
+    VoucherRecurringInterval,
+    "voucher.recurringInterval"
+  );
+  const recurringInterval = interval?.known === false
+    ? semanticCode(voucher.recurringInterval, RecurringInterval, "voucher.recurringInterval")
+    : interval;
   const taxType = semanticCode(voucher.taxType, LegacyTaxType, "voucher.taxType");
   const taxRule = semanticCode(
     optionalReferenceId(voucher.taxRule, "voucher.taxRule"),
@@ -217,6 +233,7 @@ export function normalizeVoucher(
     semantic: {
       ...(voucherType === undefined ? {} : { voucherType }),
       ...(direction === undefined ? {} : { direction }),
+      ...(recurringInterval === undefined ? {} : { recurringInterval }),
       ...(taxType === undefined ? {} : { taxType }),
       ...(taxRule === undefined ? {} : { taxRule })
     }
@@ -341,8 +358,12 @@ function voucherFlag(value: unknown): unknown {
   return typeof value === "string" ? value.trim().toLowerCase() : value;
 }
 
-export function normalizeVoucherPosition(value: SevdeskVoucherPosition): SevdeskVoucherPosition {
-  if (value === null || typeof value !== "object" || Array.isArray(value)) return value;
+export function normalizeVoucherPosition(
+  value: components["schemas"]["Model_VoucherPosResponse"]
+): SevdeskVoucherPosition {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) {
+    return value as SevdeskVoucherPosition;
+  }
   const { isAsset: assetFlag, ...position } = value;
   const net = parseBoolean(voucherFlag(position.net));
   const isAsset = parseBoolean(voucherFlag(assetFlag));
@@ -414,7 +435,15 @@ export function normalizeCheckAccount(value: unknown): SevdeskCheckAccount {
 export function normalizeTransaction(
   value: components["schemas"]["Model_CheckAccountTransactionResponse"]
 ): SevdeskTransaction {
-  return normalizeNamed(value, "CheckAccountTransaction", "check-account transaction");
+  const { amount, ...transaction } = normalizeNamed(
+    value,
+    "CheckAccountTransaction",
+    "check-account transaction"
+  );
+  return {
+    ...transaction,
+    ...(amount === undefined ? {} : { amount: decimalAmount(amount, "transaction.amount") })
+  };
 }
 
 export function normalizeTag(value: components["schemas"]["Model_TagResponse"]): SevdeskTag {
@@ -537,6 +566,28 @@ function normalizeBoolean(value: unknown, field: string): boolean {
   });
 }
 
+function decimalAmount(value: unknown, field: string): number {
+  if (typeof value === "number" && Math.abs(value) <= Number.MAX_SAFE_INTEGER) return value;
+  if (typeof value === "string") {
+    const text = value.trim();
+    const amount = Number(text);
+    if (/^[+-]?\d+(?:\.\d+)?$/.test(text) && Math.abs(amount) <= Number.MAX_SAFE_INTEGER) {
+      const [whole = "", fraction = ""] = text.replace(/^[+-]/, "").split(".");
+      const units = whole.replace(/^0+/, "") || "0";
+      const decimals = fraction.replace(/0+$/, "");
+      const normalized = decimals ? `${units}.${decimals}` : units;
+      const [digits = "", exponent] = String(Math.abs(amount)).split("e-");
+      const roundTrip = exponent === undefined
+        ? digits
+        : `0.${"0".repeat(Number(exponent) - 1)}${digits.replace(".", "")}`;
+      if (normalized === roundTrip) return amount;
+    }
+  }
+  throw new SevdeskResponseValidationError(`sevdesk returned an invalid amount for ${field}.`, {
+    value
+  });
+}
+
 export function semanticCode<TMap extends EnumMap>(
   value: unknown,
   values: TMap,
@@ -548,7 +599,16 @@ export function semanticCode<TMap extends EnumMap>(
       value
     });
   }
-  const name = enumName(values, value);
+  const numeric = typeof Object.values(values)[0] === "number";
+  const code = numeric && typeof value === "string" && /^-?\d+$/.test(value.trim())
+    ? Number(value)
+    : numeric ? value : String(value);
+  if (numeric && !Number.isSafeInteger(code)) {
+    throw new SevdeskResponseValidationError(`sevdesk returned an invalid code for ${field}.`, {
+      value
+    });
+  }
+  const name = enumName(values, code);
   if (name !== undefined) {
     return {
       name,
@@ -558,7 +618,7 @@ export function semanticCode<TMap extends EnumMap>(
   }
   return {
     name: "UNKNOWN",
-    code: value,
+    code,
     known: false
   } as SemanticCode<TMap>;
 }

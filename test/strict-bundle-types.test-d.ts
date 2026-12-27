@@ -242,7 +242,7 @@ const wrongVoucherAccount = {
 } as const;
 expectTypeOf(wrongVoucherAccount).not.toExtend<VoucherFactoryInput>();
 
-const accountSelector = { iban: "DE02120300000000202051" } satisfies CheckAccountSelector;
+const accountSelector = { iban: "DE00000000000000000001" } satisfies CheckAccountSelector;
 void accountSelector;
 
 const emptySelector = {} as const;

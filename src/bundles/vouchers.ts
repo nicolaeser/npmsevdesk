@@ -176,7 +176,7 @@ export class VouchersBundle {
     const result = await this.client.raw.voucher.getVouchers(
       asRequest<"getVouchers">(
         {
-          extraQuery: voucherListQuery(options)
+          query: voucherListQuery(options)
         },
         requestOptions
       )
@@ -568,7 +568,7 @@ function finalisedVoucherInput(
 async function voucherUploadForm(upload: BinaryUpload): Promise<FormData> {
   if (typeof FormData === "undefined" || typeof Blob === "undefined") {
     throw new SevdeskConfigurationError(
-      "Voucher uploads require the Node.js 24+ Blob and FormData globals."
+      "Voucher uploads require the Node.js 26+ Blob and FormData globals."
     );
   }
   let data: Blob | ArrayBuffer | Uint8Array;

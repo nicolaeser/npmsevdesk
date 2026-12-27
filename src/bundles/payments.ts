@@ -1,5 +1,6 @@
 import type { SevdeskClient } from "../client/sevdesk-client.js";
-import { requireValue } from "../domain/normalizers.js";
+import type { SevdeskCheckAccount } from "../domain/models.js";
+import { normalizeCheckAccount, requireValue } from "../domain/normalizers.js";
 import type { SevdeskIdInput, SevdeskReference } from "../types/references.js";
 import { SevdeskConfigurationError } from "../utils/errors.js";
 import { paginate } from "../utils/pagination.js";
@@ -163,8 +164,8 @@ export class PaymentsBundle {
     requestOptions?: CuratedRequestOptions
   ): Promise<SevdeskReference<"CheckAccount">> {
     if ("objectName" in selector) return selector;
-    type CheckAccount = NonNullable<OperationData<"getCheckAccounts">>[number];
-    const accounts: CheckAccount[] = [];
+    const id = selector.id === undefined ? undefined : String(numericId(selector.id, "check account"));
+    const accounts: SevdeskCheckAccount[] = [];
     for await (const page of paginate<OperationResult<"getCheckAccounts">>(
       ({ countAll, limit, offset }) =>
         context.step(`resolve check account page at offset ${offset}`, "getCheckAccounts", () =>
@@ -179,10 +180,10 @@ export class PaymentsBundle {
         ),
       { limit: 1000 }
     )) {
-      accounts.push(...page.data);
+      accounts.push(...page.data.map(normalizeCheckAccount));
     }
     const matches = accounts.filter((account) => {
-      if (selector.id !== undefined && String(account.id) !== String(selector.id)) return false;
+      if (id !== undefined && account.id !== id) return false;
       if (
         selector.name !== undefined &&
         account.name?.toLocaleLowerCase() !== selector.name.toLocaleLowerCase()

@@ -63,13 +63,12 @@ are modified. [SDK development](sdk-development.md) must be used for API-layer r
 
 ## Compatibility requirements
 
-- CI and release validation must use the repository-pinned npm 11.17.0; consumer compatibility
+- CI and release validation must use the repository-pinned npm 12.2.3; consumer compatibility
   must not fall below `package.json#engines.npm` (`>=11.5.1`). Reproducible automation must install
   the exact lockfile with `npm ci`.
 - Test and build changes must preserve the runtime floor in `package.json#engines` and keep CI's
-  exact Node.js 24.0.0 floor, current Node.js 24, and current Node.js 26 coverage aligned with it.
-  The quality and publish jobs run on Node.js 26. The tsup target stays `node24` so build output
-  still runs on the 24.0.0 floor.
+  exact Node.js 26.0.0 floor and current Node.js 26 coverage aligned with it.
+  The quality and publish jobs run on Node.js 26. The tsup target is `node26`.
 - Axios must remain the only runtime dependency unless an explicitly reviewed compatibility and
   release change updates the package contract and its enforced release verification.
 - Build validation must cover ESM, CommonJS, ESM declarations, CommonJS declarations, declaration

@@ -105,9 +105,9 @@ with typed references and enums, and keep `client.request()` only for ungenerate
 
 ## Compatibility requirements
 
-- The package must remain compatible with Node.js 24 or newer, strict TypeScript, ESM and CommonJS,
+- The package must remain compatible with Node.js 26 or newer, strict TypeScript, ESM and CommonJS,
   and the matching declaration trees defined by `package.json`, `tsup.config.ts`, and
-  `tsconfig.build.json`. CI also runs current Node.js 26.
+  `tsconfig.build.json`. CI covers Node.js 26.0.0 and the latest 26.x release.
 - Curated `invoices.render()` must return the live full-PDF payload (`data.kind: "pdf"`,
   `data.pdf`) and must not send `getAsPdf` or model `pages` / `thumbs`. Layout updates must not
   send `getAsPdf`. Raw types stay on the checked-in OpenAPI oneOf until that document changes.

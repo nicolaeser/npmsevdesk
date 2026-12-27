@@ -26,15 +26,21 @@ type Equal<TLeft, TRight> =
     ? true
     : false;
 type Assert<TValue extends true> = TValue;
-type LastRequired<TValues extends readonly unknown[]> =
-  Required<TValues> extends readonly [...unknown[], infer TLast] ? TLast : never;
+type LastArgumentType<TValues extends readonly unknown[]> =
+  Required<TValues> extends readonly [...unknown[], infer TLast] ? Exclude<TLast, undefined> : never;
 type MethodRequestOptionAudit<TBundle> = {
   [TKey in keyof TBundle]: TBundle[TKey] extends (...args: infer TArguments) => unknown
-    ? Equal<LastRequired<TArguments>, CuratedRequestOptions>
+    ? Equal<LastArgumentType<TArguments>, CuratedRequestOptions>
     : true;
 };
 type AssertAllMethods<TAudit extends { [TKey in keyof TAudit]: true }> = TAudit;
 
+type _RejectWrongOptions = Assert<
+  Equal<MethodRequestOptionAudit<{ list(options?: { timeoutMs: string }): void }>["list"], false>
+>;
+type _RejectMissingOptions = Assert<
+  Equal<MethodRequestOptionAudit<{ list(): void }>["list"], false>
+>;
 type _BundlesExport = Assert<Equal<BundlesCuratedRequestOptions, CuratedRequestOptions>>;
 type _FocusedExport = Assert<Equal<FocusedCuratedRequestOptions, CuratedRequestOptions>>;
 type _Contacts = AssertAllMethods<MethodRequestOptionAudit<ContactsBundle>>;

@@ -3,12 +3,17 @@ import { describe, expect, it } from "vitest";
 import {
   createSevdeskClient,
   ExpenseTaxRule,
+  fetchAll,
   matchVoucherPositionGuidance,
+  rawEnumCode,
   readVoucherPositionAsset,
+  RecurringInterval,
   refs,
   SevdeskConfigurationError,
   SevdeskResponseValidationError,
   taxes,
+  VoucherRecurringInterval,
+  VoucherType,
   type OrderPositionUpdateInput
 } from "../src/index.js";
 import { adapter, jsonResponse, requestJson, responseError } from "./helpers.js";
@@ -62,7 +67,7 @@ describe("curated position and order collections", () => {
       { ...paging, embed: "part,unity" },
       { ...paging, "order[id]": "5", "order[objectName]": "Order" },
       {
-        ...paging, "creditNote[id]": "6", "creditNote[objectName]": "creditNote", embed: "creditNote"
+        ...paging, "creditNote[id]": "6", "creditNote[objectName]": "CreditNote", embed: "creditNote"
       },
       { ...paging, "voucher[id]": "8", "voucher[objectName]": "Voucher", embed: "accountDatev" }
     ]);
@@ -75,6 +80,45 @@ describe("curated position and order collections", () => {
       expect(calls[index]?.timeout).toBe(1234);
     });
   });
+  it("uses the canonical credit note parent once and preserves raw caller values", async () => {
+    const row = {
+      id: "007", objectName: "CreditNotePos", creditNote: { id: "6", objectName: "CreditNote" }
+    };
+    const wire = { objects: [row], total: "1" };
+    const { client, calls, requests } = fixture(() => wire);
+    const result = await client.bundles.creditNotes.listPositions("6", { limit: 1000 });
+    expect(requests()).toEqual(["get /CreditNotePos"]);
+    expect(calls[0]?.params).toEqual({
+      "creditNote[id]": 6, "creditNote[objectName]": "CreditNote", limit: 1000
+    });
+    expect(result.data).toEqual([{ ...row, id: "7" }]);
+    expect(result.objects).toEqual([row]);
+    expect(result.json).toEqual(wire);
+    expect(result.raw.data).toEqual(wire);
+    for (const value of ["creditNote", "CreditNote"]) {
+      const query = { "creditNote[id]": 6, "creditNote[objectName]": value, limit: 10 };
+      const raw = await client.raw.creditNotePos.getcreditNotePositions({ query });
+      expect(raw.data).toEqual([row]);
+      expect(raw.raw.config.params).toEqual(query);
+    }
+    expect(requests()).toEqual(Array(3).fill("get /CreditNotePos"));
+    expect(calls.map((call) =>
+      new URL(axios.getUri(call)).searchParams.getAll("creditNote[objectName]")
+    )).toEqual([["CreditNote"], ["creditNote"], ["CreditNote"]]);
+  });
+
+  it("propagates a failed credit note position read without a fallback query", async () => {
+    const { client, calls, requests } = fixture((config) => {
+      throw responseError(config, 500, {});
+    });
+    await expect(client.creditNotes.listPositions(6, { limit: 10 }, { retry: false }))
+      .rejects.toMatchObject({ status: 500 });
+    expect(requests()).toEqual(["get /CreditNotePos"]);
+    expect(calls[0]?.params).toEqual({
+      "creditNote[id]": 6, "creditNote[objectName]": "CreditNote", limit: 10
+    });
+  });
+
   it("omits both parent parameters when listing positions across documents", async () => {
     const { client, calls } = fixture(() => ({ objects: [], total: 0 }));
     await client.creditNotes.listPositions(undefined, { limit: 30 });
@@ -197,6 +241,41 @@ describe("voucher position evidence", () => {
     expect(raw.data).toEqual(objects);
     expect(readVoucherPositionAsset(raw.data?.[0])).toBe(false);
     expect(requests()).toEqual(["get /VoucherPos", "get /VoucherPos"]);
+  });
+
+  it.each([
+    [VoucherRecurringInterval.MONTHLY, "P0Y1M0W", "MONTHLY"],
+    [RecurringInterval.MONTHLY, "P0Y1M", "MONTHLY"],
+    ["monthly", "P0Y1M", "MONTHLY"],
+    ["every-two-months", "P0Y2M", "EVERY_TWO_MONTHS"],
+    [rawEnumCode("VoucherRecurringInterval", "P6Y0M0W"), "P6Y0M0W", "UNKNOWN"],
+    [rawEnumCode("RecurringInterval", "P6Y"), "P6Y", "UNKNOWN"],
+    [null, null, undefined]
+  ] as const)("preserves voucher interval %j through Factory creation", async (input, code, name) => {
+    const wire = {
+      objects: { voucher: { ...voucher, status: "50", recurringInterval: code }, voucherPos: [] }
+    };
+    const { client, calls, requests } = fixture(() => structuredClone(wire));
+    const result = await client.vouchers.create({
+      ...purchase,
+      voucher: { ...purchase.voucher, voucherType: VoucherType.RECURRING, recurringInterval: input }
+    });
+    expect(requests()).toEqual(["post /Voucher/Factory/saveVoucher"]);
+    expect(requestJson(calls[0]!)).toEqual({
+      voucher: {
+        objectName: "Voucher", mapAll: true, voucherDate: "2026-07-30", creditDebit: "C",
+        status: 50, voucherType: "RV", recurringInterval: code,
+        taxRule: { id: 9, objectName: "TaxRule" }
+      },
+      voucherPosSave: [{ ...purchase.positions[0], objectName: "VoucherPos", mapAll: true }],
+      voucherPosDelete: null
+    });
+    expect(result.data.voucher.semantic.recurringInterval).toEqual(
+      name === undefined ? undefined : { name, code, known: name !== "UNKNOWN" }
+    );
+    expect(result.objects).toEqual(wire.objects);
+    expect(result.json).toEqual(wire);
+    expect(result.raw.data).toEqual(wire);
   });
 
   it("normalizes Factory responses independently of the submitted booleans", async () => {
@@ -402,6 +481,23 @@ describe("voucher position evidence", () => {
     expect(calls).toHaveLength(0);
     await expect(client.vouchers.listAccountingTypes()).rejects.toThrow("AccountingType");
     await expect(client.vouchers.listAccountingTypes()).rejects.toThrow("accounting type id");
+  });
+
+  it("stops a legacy accounting type scan when the server ignores offset and countAll", async () => {
+    const { client, calls, requests } = fixture((_, index) => {
+      if (index > 1) throw new Error("Unexpected request");
+      return { objects: [
+        { id: 42, objectName: "AccountingType", extra: index },
+        { id: 43, objectName: "AccountingType" }
+      ] };
+    });
+    await expect(fetchAll((page) => client.vouchers.listAccountingTypes(page)))
+      .rejects.toThrow(/repeat.*offset/i);
+    expect(requests()).toEqual(["get /AccountingType", "get /AccountingType"]);
+    expect(calls.map((call) => call.params)).toEqual([
+      { limit: 100, offset: 0, countAll: true },
+      { limit: 100, offset: 2, countAll: true }
+    ]);
   });
 
   it("retries the legacy accounting type read without unsafe retries", async () => {

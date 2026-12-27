@@ -24,4 +24,5 @@ export {
 } from "./normalizers.js";
 export * from "./result-mappers.js";
 export type * from "./results.js";
+export { normalizeCheckAccountStatus, normalizeTransactionStatus } from "./status.js";
 export type * from "./status.js";

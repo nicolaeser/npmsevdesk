@@ -22,6 +22,7 @@ export type InvoiceFactoryPayload = Replace<
         invoiceType: string;
         sendType?: string | null;
         accountIntervall?: string | null;
+        taxRule?: { id: number; objectName: "TaxRule" };
         taxType?: string;
         deliveryAddressCountry?: { id: number; objectName: "StaticCountry" };
         einvoiceReference?: string;
@@ -40,6 +41,7 @@ export type OrderFactoryPayload = Replace<
       {
         orderType: string;
         sendType?: string | null;
+        taxRule?: { id: number; objectName: "TaxRule" };
         taxType?: string;
         deliveryAddressCountry?: { id: number; objectName: "StaticCountry" };
       }
@@ -56,6 +58,7 @@ export type VoucherFactoryPayload = Replace<
         voucherType: string;
         creditDebit: string;
         recurringInterval?: string | null;
+        taxRule?: { id: number; objectName: "TaxRule" };
         taxType?: string;
       }
     >;
@@ -70,6 +73,7 @@ export type CreditNoteFactoryPayload = Replace<
       {
         bookingCategory?: string | null;
         sendType?: string | null;
+        taxRule?: { id: number; objectName: "TaxRule" };
         taxType?: string;
         deliveryAddressCountry?: { id: number; objectName: "StaticCountry" };
         refSrcInvoice?: number;

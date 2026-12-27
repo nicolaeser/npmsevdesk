@@ -29,7 +29,7 @@ async function verifyLookupContracts(): Promise<void> {
     void narrowedContact;
   }
   const account: CheckAccountLookupResult = await client.lookup.checkAccount({
-    iban: "DE02100500000054540402"
+    iban: "DE00000000000000000001"
   });
   const accountData: LookupCheckAccount = account.data;
   const accountByName = await client.lookup.findCheckAccount({ name: "Business account" });

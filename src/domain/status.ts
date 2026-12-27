@@ -1,4 +1,6 @@
 import {
+  CheckAccountStatus,
+  CheckAccountTransactionStatus,
   ContactStatus,
   CreditNoteStatus,
   InvoiceStatus,
@@ -49,6 +51,19 @@ const contactStatuses = {
   [ContactStatus.ACTIVE]: "ACTIVE"
 } as const;
 
+const checkAccountStatuses = {
+  [CheckAccountStatus.ARCHIVED]: "ARCHIVED",
+  [CheckAccountStatus.ACTIVE]: "ACTIVE"
+} as const;
+
+const transactionStatuses = {
+  [CheckAccountTransactionStatus.CREATED]: "CREATED",
+  [CheckAccountTransactionStatus.LINKED]: "LINKED",
+  [CheckAccountTransactionStatus.PRIVATE]: "PRIVATE",
+  [CheckAccountTransactionStatus.AUTO_BOOKED]: "AUTO_BOOKED",
+  [CheckAccountTransactionStatus.BOOKED]: "BOOKED"
+} as const;
+
 const partStatuses = {
   [PartStatus.INACTIVE]: "INACTIVE",
   [PartStatus.ACTIVE]: "ACTIVE"
@@ -93,6 +108,8 @@ export type OrderNormalizedStatus = StatusFromMap<typeof orderStatuses>;
 export type VoucherNormalizedStatus = StatusFromMap<typeof voucherStatuses>;
 export type CreditNoteNormalizedStatus = StatusFromMap<typeof creditNoteStatuses>;
 export type ContactNormalizedStatus = StatusFromMap<typeof contactStatuses>;
+export type CheckAccountNormalizedStatus = StatusFromMap<typeof checkAccountStatuses>;
+export type TransactionNormalizedStatus = StatusFromMap<typeof transactionStatuses>;
 export type PartNormalizedStatus = StatusFromMap<typeof partStatuses>;
 
 export function normalizeInvoiceStatus(value: unknown): InvoiceNormalizedStatus {
@@ -113,6 +130,14 @@ export function normalizeCreditNoteStatus(value: unknown): CreditNoteNormalizedS
 
 export function normalizeContactStatus(value: unknown): ContactNormalizedStatus {
   return normalizeStatus(value, contactStatuses, "contact");
+}
+
+export function normalizeCheckAccountStatus(value: unknown): CheckAccountNormalizedStatus {
+  return normalizeStatus(value, checkAccountStatuses, "check account");
+}
+
+export function normalizeTransactionStatus(value: unknown): TransactionNormalizedStatus {
+  return normalizeStatus(value, transactionStatuses, "transaction");
 }
 
 export function normalizePartStatus(value: unknown): PartNormalizedStatus {

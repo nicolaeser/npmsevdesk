@@ -12,9 +12,13 @@ import {
   OrderStatus,
   OrderType,
   RecurringInterval,
+  type RecurringIntervalInput,
   SendType,
   TaxRule,
   VoucherDirection,
+  VoucherRecurringInterval,
+  type VoucherRecurringIntervalInput,
+  type VoucherRecurringIntervalValue,
   VoucherStatus,
   VoucherType
 } from "../enums/domain-enums.js";
@@ -540,6 +544,18 @@ export function buildOrderPayload<const TInput extends OrderFactoryInput>(
   });
 }
 
+function isVoucherIntervalCode(value: unknown): value is VoucherRecurringIntervalValue {
+  return Object.values(VoucherRecurringInterval).some((code) => code === value);
+}
+
+function voucherIntervalCode(input: RecurringIntervalInput | VoucherRecurringIntervalInput): string {
+  if (isVoucherIntervalCode(input)) return input;
+  if (typeof input === "object" && input.domain === "VoucherRecurringInterval") {
+    return stringEnumCode(VoucherRecurringInterval, input, "voucher recurring interval");
+  }
+  return stringEnumCode(RecurringInterval, input, "voucher recurring interval");
+}
+
 export function buildVoucherPayload<const TInput extends VoucherFactoryInput>(
   input: TInput
 ): ForwardCompatibleBody<VoucherFactoryPayload> {
@@ -611,10 +627,7 @@ export function buildVoucherPayload<const TInput extends VoucherFactoryInput>(
       ...(recurringInterval === undefined
         ? {}
         : {
-            recurringInterval:
-              recurringInterval === null
-                ? null
-                : stringEnumCode(RecurringInterval, recurringInterval, "voucher recurring interval")
+            recurringInterval: recurringInterval === null ? null : voucherIntervalCode(recurringInterval)
           })
     },
     voucherPosSave: input.positions.map((position, index) => {

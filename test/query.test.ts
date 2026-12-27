@@ -64,4 +64,21 @@ describe("serializeQuery", () => {
       })
     ).toThrow(SevdeskConfigurationError);
   });
+  it("reserves typed names and their bracketed forms even when the filter is omitted", () => {
+    const client = createSevdeskClient({ apiToken: "test-token" });
+    expect(() =>
+      client.prepare("getInvoices", {
+        query: { contact: { id: 5, objectName: "Contact" } },
+        extraQuery: { "contact[id]": 8 }
+      })
+    ).toThrow(SevdeskConfigurationError);
+    expect(() => client.prepare("getInvoices", { extraQuery: { status: "invalid" } }))
+      .toThrow(SevdeskConfigurationError);
+    expect(() => client.prepare("getOrders", { extraQuery: { contact: { id: 8 } } }))
+      .toThrow(SevdeskConfigurationError);
+    const prepared = client.prepare("getInvoices", {
+      query: { status: 100 }, extraQuery: { "future[id]": 9 }
+    });
+    expect(new URL(prepared.url).searchParams.get("future[id]")).toBe("9");
+  });
 });
