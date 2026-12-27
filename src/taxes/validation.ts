@@ -34,12 +34,6 @@ export interface TaxDocumentValidationInput {
 const salesRules = new Set<number>(Object.values(SalesTaxRule));
 const voucherRevenueRules = new Set<number>([...salesRules, ...Object.values(VoucherSalesTaxRule)]);
 const expenseRules = new Set<number>(Object.values(ExpenseTaxRule));
-const voucherForbiddenRevenueRules = new Set<number>([
-  TaxRule.OSS_GOODS,
-  TaxRule.OSS_ELECTRONIC_SERVICE,
-  TaxRule.OSS_OTHER_SERVICE,
-  TaxRule.REVERSE_CHARGE_18B
-]);
 const flexibleGermanRateRules = new Set<number>([
   TaxRule.STANDARD_TAXABLE,
   TaxRule.INTRA_COMMUNITY_SUPPLY,
@@ -312,7 +306,7 @@ export function validateTaxDocument(input: TaxDocumentValidationInput): TaxValid
     if (
       input.resource === "voucher" &&
       input.direction === "revenue" &&
-      voucherForbiddenRevenueRules.has(taxRule)
+      ossRules.has(taxRule)
     ) {
       issues.push({
         code: "RULE_NOT_ALLOWED_FOR_RESOURCE",

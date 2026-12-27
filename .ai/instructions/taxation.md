@@ -95,7 +95,7 @@ loaded for any remote request or document write.
   `compatible: false` and its reasons must be treated as a typed business outcome; exact matching
   must not select the first duplicate account.
 - Curated validation must preserve direction/rule/rate compatibility, finite 0–100 percentages,
-  fixed-zero rules, a common voucher net/gross basis, OSS/rule-21 voucher restrictions, and legacy
+  fixed-zero rules, a common voucher net/gross basis, OSS voucher restrictions, and legacy
   custom `taxSet` requirements.
 - Manual OSS presets must resolve the destination with `client.lookup.country({ code })`; a sevdesk
   country ID must not be hard-coded.

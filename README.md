@@ -24,7 +24,7 @@ Live checks against a tenant with bookkeeping system 2.0 found these errors. Upd
 - **ZIP exports.** `exports.voucherZip` and `exports.invoiceZip` returned no content. They now return the complete file. `download: true` also works for CSV exports and reports.
 - **Reports.** `reports.vouchers` failed without a `view`. All three document reports now use `"all"` by default.
 - **DATEV.** `exports.datevCsv` and `exports.datevXml` now use POST, because sevdesk rejects the documented GET. `exports.progress` accepts fractional values. `exports.downloadHash` returns `{ progressHash }` and `exports.jobDownloadInfo` returns a single object, as sevdesk sends them.
-- **New.** `vouchers.downloadDocument(id)`, `documents.download(id)`, `exports.getConfig(sevClientId)` and the tax rules 15, 16 and 22.
+- **New.** `vouchers.downloadDocument(id)`, `documents.download(id)`, `exports.getConfig(sevClientId)` and the tax rules 15, 16 and 22. Vouchers also accept rule 21. See [tax rules for vouchers](#tax-rules-for-vouchers).
 - **Stricter checks.** Exports and reports reject invalid dates, reversed ranges and responses without a file. Before, they returned an empty result.
 
 ## Quick start
@@ -197,7 +197,7 @@ const bytes = fileEnvelopeBytes(zip.data);
 - **ZIP files.** `voucherZip` and `invoiceZip` always send `download=true`, whatever `download` you pass, because sevdesk returns no content otherwise. Without a match the ZIP contains only `readme.txt`.
 - **`download: true`** makes sevdesk send the bare file for CSV exports and reports. The SDK converts it to the same envelope in `data`, `objects`, `json` and `raw.data`. The original content type stays in `result.raw.headers`.
 - **Report views.** `view` defaults to `"all"` for vouchers, invoices and orders. Contact reports have no view.
-- **Slow lists.** In live checks, `exports.vouchers` and `exports.invoices` sometimes sent nothing within 15 seconds once the range contained documents. Set a longer `timeoutMs`, or use the report or the ZIP for the same range.
+- **Stalled lists.** sevdesk can stop answering `exports.vouchers` and `exports.invoices` when the range contains documents. This is a server problem that also affected plain requests without the SDK. Use the report or the ZIP for the same range, or try again later.
 - **Raw calls.** Pass Unix seconds yourself. Raw calls decode a bare file as text, which damages ZIP and PDF files, so use the curated methods for them. `raw.report.reportVoucher` needs `extraQuery: { view: "all" }`.
 
 ### Dates
@@ -219,7 +219,7 @@ DATEV exports run as a job. `examples/14-remaining-curated.ts` contains the comp
 
 1. Check `exports.getConfig(sevClientId)`. The ID is in the `sevClient` field of your records. If `accountantNumber` or `accountantClientNumber` is empty, set both with `exports.updateConfig`. Otherwise the job fails with status 500 and `Call to a member function getIso() on null`.
 2. Start the job once with `exports.datevCsv` or `exports.datevXml`. `data` is the job ID. The SDK never repeats this call, because each one creates another job.
-3. Optionally read the progress with `exports.downloadHash(jobId)` and `exports.progress(progressHash)`. `current` runs from 0 to 100. Stop if `failure` is `true`.
+3. Optionally read the progress with `exports.downloadHash(jobId)` and `exports.progress(progressHash)`. `current` runs from 0 to 100. Stop if `failure` is `true`, and set a time limit, because a job can stall on the server.
 4. Read the link with `exports.jobDownloadInfo(jobId)`. Until the file is ready, sevdesk answers with 404, which raises `SevdeskNotFoundError`.
 
 The link points to a storage server outside the sevdesk API. Load it with a separate HTTP client so that your API token is not sent there.
@@ -246,18 +246,21 @@ The [sevdesk OpenAPI](https://api.sevdesk.de/openapi.yaml) documents GET for bot
 
 ## Tax rules for vouchers
 
-ReceiptGuidance also lists rules that the OpenAPI does not document. All of them allow only 0 %.
+Vouchers accept rules that the OpenAPI does not document for them. All of them allow only 0 %. sevdesk accepted every direction in this table in live checks.
 
-| Rule | sevdesk name | Constant | Use |
-| --- | --- | --- | --- |
-| 15 | `NICHT_STEUERBAR_TAX` | `VoucherSalesTaxRule.NON_TAXABLE_TAX` | Revenue vouchers |
-| 16 | `NICHT_STEUERBAR_EXPENSE` | `ExpenseTaxRule.NON_TAXABLE_EXPENSE` | Expense vouchers |
-| 22 | `NICHT_STEUERBAR_REVENUE` | `VoucherSalesTaxRule.NON_TAXABLE_REVENUE` | Revenue vouchers |
+| Rule | sevdesk name | Constant | Revenue voucher | Expense voucher |
+| --- | --- | --- | --- | --- |
+| 15 | `NICHT_STEUERBAR_TAX` | `NON_TAXABLE_TAX` | Yes | No |
+| 16 | `NICHT_STEUERBAR_EXPENSE` | `NON_TAXABLE_EXPENSE` | Yes | Yes |
+| 21 | `REV_CHARGE_13B_1_USTG` | `REVERSE_CHARGE_18B` | Yes | No |
+| 22 | `NICHT_STEUERBAR_REVENUE` | `NON_TAXABLE_REVENUE` | Yes | Yes |
 
-Pass them to `taxes.manual.expense` or `taxes.manual.voucherRevenue`. Rule 21 (`REV_CHARGE_13B_1_USTG`) is `SalesTaxRule.REVERSE_CHARGE_18B`. The curated voucher methods still reject it, because the OpenAPI excludes it for vouchers.
+Use the constants of `VoucherSalesTaxRule` with `taxes.manual.voucherRevenue` and those of `ExpenseTaxRule` with `taxes.manual.expense`. For rule 21 you can also resolve `taxes.revenue.euB2bService()`. Rules 15, 16 and 22 are not available for invoices, orders and credit notes.
+
+The SDK checks only the direction and the rate. Which rule an account allows depends on the account. For example, account 1370 in SKR04 accepts rules 16 and 22 in both directions, while 4336 accepts only rule 21. Call `client.taxes.checkVoucherCompatibility()` before you create the voucher.
 
 - **Rule 10** (`NON_DEDUCTIBLE_EXPENSE`) is rejected with 422 in a tenant with regular taxation.
-- **Rules 8, 12, 13 and 14** allow only 0 %. For rule 8 the OpenAPI also documents 7 % and 19 %, so the SDK does not block these rates. Check them with `client.taxes.checkVoucherCompatibility()`.
+- **Rules 8, 12, 13 and 14** allow only 0 %. For rule 8 the OpenAPI also documents 7 % and 19 %, but sevdesk rejects both with 422. The SDK does not block these rates.
 
 ## Writes
 

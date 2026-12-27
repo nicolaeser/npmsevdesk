@@ -11,6 +11,10 @@ import {
   taxes,
   TaxCustomerType,
   TaxRate,
+  VoucherSalesTaxRule,
+  type ExpenseTaxRuleValue,
+  type SalesTaxRuleValue,
+  type VoucherRevenueTaxRuleValue,
   type SevdeskClient,
   type CreditNoteFactoryInput,
   type GermanSaleDecision,
@@ -102,6 +106,46 @@ const invalidVoucherDirection = {
   positions: [{ net: true, sumNet: 100, taxRate: 19, accountDatev: refs.accountDatev(1) }]
 } as const;
 expectTypeOf(invalidVoucherDirection).not.toExtend<VoucherFactoryInput>();
+
+const voucherPosition = { net: true, sumNet: 100, taxRate: 0, accountDatev: refs.accountDatev(1) } as const;
+const euServiceVoucher = {
+  voucher: {
+    voucherDate: "2026-07-31",
+    creditDebit: "revenue",
+    tax: resolveTaxSelection(taxes.revenue.euB2bService(), BookkeepingSystem.CURRENT)
+  },
+  positions: [voucherPosition]
+} satisfies VoucherFactoryInput;
+const transitRevenue = {
+  voucher: {
+    voucherDate: "2026-07-31",
+    creditDebit: "revenue",
+    tax: taxes.manual.voucherRevenue({
+      bookkeepingSystem: "2.0",
+      taxRule: VoucherSalesTaxRule.NON_TAXABLE_EXPENSE
+    })
+  },
+  positions: [voucherPosition]
+} satisfies VoucherFactoryInput;
+const transitExpense = {
+  voucher: {
+    voucherDate: "2026-07-31",
+    creditDebit: "expense",
+    tax: taxes.manual.expense({
+      bookkeepingSystem: "2.0",
+      taxRule: ExpenseTaxRule.NON_TAXABLE_REVENUE
+    })
+  },
+  positions: [voucherPosition]
+} satisfies VoucherFactoryInput;
+void [euServiceVoucher, transitRevenue, transitExpense];
+expectTypeOf<15 | 16 | 21 | 22>().toExtend<VoucherRevenueTaxRuleValue>();
+expectTypeOf<16 | 22>().toExtend<ExpenseTaxRuleValue>();
+expectTypeOf<15>().not.toExtend<ExpenseTaxRuleValue>();
+expectTypeOf<21>().not.toExtend<ExpenseTaxRuleValue>();
+expectTypeOf<15>().not.toExtend<SalesTaxRuleValue>();
+expectTypeOf<16>().not.toExtend<SalesTaxRuleValue>();
+expectTypeOf<22>().not.toExtend<SalesTaxRuleValue>();
 
 const invalidResolvedOssVoucher = {
   voucher: {

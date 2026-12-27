@@ -60,19 +60,28 @@ reports send it, and raw calls must pass it in `extraQuery`.
 
 ## Voucher tax rules go beyond the OpenAPI
 
-ReceiptGuidance lists rules 15, 16 and 22, which the vendor YAML does not document. `TaxRule`
-names them, and the voucher rule sets allow them at 0 %. They must not be added to `SalesTaxRule`,
-which mirrors the documented invoice rules. ReceiptGuidance also lists rule 21 for one revenue
-account, while the YAML excludes it for vouchers, so the voucher restriction stays until a booking
-confirms it. The YAML allows 0, 7 and 19 % for rule 8, but ReceiptGuidance offered only 0 %.
-Evidence: `src/taxes/constants.ts`, `src/taxes/validation.ts` and
+The vendor YAML documents neither rules 15, 16 and 22 nor rule 21 for vouchers. ReceiptGuidance
+lists them, and sevdesk accepted open vouchers at 0 % with rules 15, 16, 21 and 22 for revenue and
+with rules 16 and 22 for expenses. `VoucherSalesTaxRule` and `ExpenseTaxRule` hold these
+directions. Rules 15, 16 and 22 must not be added to `SalesTaxRule`, which mirrors the documented
+invoice rules. The account decides which rule is valid, so local checks cover only direction and
+rate, and `taxes.checkVoucherCompatibility` covers the account.
+
+The YAML allows 0, 7 and 19 % for rule 8, but sevdesk rejects 7 and 19 % with 422. The SDK follows
+the YAML and sends these rates. Evidence: `src/taxes/constants.ts`, `src/taxes/validation.ts` and
 `test/booking-and-tax-rules.test.ts`.
 
-## Voucher and invoice CSV exports can stall
+## Some export routes can stall on the server
 
-In a live tenant, `/Export/voucherListCsv` and `/Export/invoiceCsv` sent no byte within 15 seconds
-when the range contained documents, with and without `download=true`. Empty ranges and the ZIP and
-report routes answered at once. Whether a longer timeout is enough has not been verified.
+On 2026-12-27, `/Export/voucherListCsv` and `/Export/invoiceCsv` first returned rows within 1.4 to
+2.5 seconds. From about 20:04 German time, they sent no byte in three tenants as soon as the range
+contained documents, with and without `download=true` and also without the SDK. Empty ranges and
+the ZIP and report routes still answered at once.
+
+Since then, DATEV XML jobs and DATEV CSV jobs with `includeDocumentImages` also stopped at 37 to
+61 % without `failure`, while CSV jobs without images finished. A finished XML job has therefore
+not been observed. Callers must limit how long they poll and must not start another job because
+the first one stalls.
 
 ## Cost centre contracts outside the current OpenAPI
 
