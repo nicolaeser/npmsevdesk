@@ -9,10 +9,12 @@ import { mapPaginatedResultData, mapResultData } from "../utils/result.js";
 import { validateFiniteNumber, validateInteger, validateNumberRange } from "../utils/validation.js";
 import {
   asRequest,
+  assertKnownFields,
   numericId,
   pageQueryWithEmbed,
   requireMatchingResultId,
-  wireReference
+  wireReference,
+  type KnownFields
 } from "./internal.js";
 import {
   normalizeOrderPosition,
@@ -38,24 +40,23 @@ export type OrderPositionSearchResult = PaginatedDomainResult<
 export type OrderPositionResult = DomainResult<"getOrderPositionById", OrderPosition>;
 
 type OrderPositionPatch = components["schemas"]["Model_OrderPosUpdate"];
-export type OrderPositionUpdateInput = RequireAtLeastOne<
-  Pick<
-    OrderPositionPatch,
-    | "name"
-    | "text"
-    | "quantity"
-    | "price"
-    | "priceTax"
-    | "priceGross"
-    | "taxRate"
-    | "discount"
-    | "positionNumber"
-    | "optional"
-  > & {
-    readonly unity?: SevdeskReference<"Unity">;
-    readonly part?: SevdeskReference<"Part">;
-  }
->;
+type OrderPositionUpdateFields = Pick<
+  OrderPositionPatch,
+  | "name"
+  | "text"
+  | "quantity"
+  | "price"
+  | "priceTax"
+  | "priceGross"
+  | "taxRate"
+  | "discount"
+  | "positionNumber"
+  | "optional"
+> & {
+  readonly unity?: SevdeskReference<"Unity">;
+  readonly part?: SevdeskReference<"Part">;
+};
+export type OrderPositionUpdateInput = RequireAtLeastOne<OrderPositionUpdateFields>;
 
 type ReadStep = "getOrderPositionById" | "getOrderById";
 type WriteStep = "updateOrderPosition" | "deleteOrderPos";
@@ -212,10 +213,30 @@ export class OrderPositionsBundle {
   }
 }
 
+const orderPositionUpdateFields: KnownFields<OrderPositionUpdateFields> = {
+  name: true,
+  text: true,
+  quantity: true,
+  price: true,
+  priceTax: true,
+  priceGross: true,
+  taxRate: true,
+  discount: true,
+  positionNumber: true,
+  optional: true,
+  unity: true,
+  part: true
+};
+
 function positionPatch(input: OrderPositionUpdateInput): OrderPositionPatch {
   if (!input || typeof input !== "object" || Array.isArray(input)) {
     throw new SevdeskConfigurationError("Order position update requires a patch object.");
   }
+  assertKnownFields<OrderPositionUpdateFields>(
+    input,
+    orderPositionUpdateFields,
+    "Order position update"
+  );
   const body: OrderPositionPatch = {};
   for (const key of ["quantity", "price", "priceTax", "priceGross", "discount"] as const) {
     const value = input[key];

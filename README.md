@@ -27,7 +27,10 @@ Live checks against a tenant with bookkeeping system 2.0 found these errors. Upd
 - **New.** `vouchers.downloadDocument(id)`, `documents.download(id)`, `exports.getConfig(sevClientId)` and the tax rules 15, 16 and 22. Vouchers also accept rule 21. See [tax rules for vouchers](#tax-rules-for-vouchers).
 - **Credit notes.** The categories `PROVISION` (the default), `ROYALTY_ASSIGNED` and `ROYALTY_UNASSIGNED` now take expense tax rules. Sales rules never worked for them in bookkeeping system 2.0. See [tax rules for credit notes](#tax-rules-for-credit-notes).
 - **Reminders.** `reminders.checkEligibility` and `reminders.create` reported `NO_OUTSTANDING_BALANCE` for unpaid invoices, because sevdesk's reminder debit endpoint returns 0. The balance now comes from `sumGross` and `paidAmount` of the invoice. If `paidAmount` is missing on a partially paid invoice, the reason is `UNDETERMINABLE_BALANCE`.
-- **Parts and custom fields.** `parts.getStock` accepts the stock as text. `contacts.customFields.settings.create` accepts the single object sevdesk returns. Before, it failed although the field had been created.
+- **German calendar days.** Reminders read `2026-12-14T00:00:00+01:00` as 13 December and called invoices overdue one day too early. They now count German calendar days. `formatSevdeskDate`, `checkAccounts.balanceAt` with a `Date` and the year and month of `sequences.next` also use the German day instead of the time zone of the machine.
+- **E-invoices.** `invoices.create` and `invoices.update` accept `addressName`, `addressStreet`, `addressZip` and `addressCity`. `invoices.update` also accepts `paymentMethod`. See [valid e-invoices](#valid-e-invoices).
+- **Unknown update fields.** Curated `update` methods now reject fields they do not support. Before, most of them dropped such fields without an error.
+- **Parts and custom fields.** `parts.getStock` accepts the stock as text, and `stock` in all part results is now a number. `contacts.customFields.settings.create` accepts the single object sevdesk returns. Before, it failed although the field had been created.
 - **Stricter checks.** Exports and reports reject invalid dates, reversed ranges and responses without a file. Before, they returned an empty result.
 
 ## Quick start
@@ -73,6 +76,7 @@ Curated `result.data` is the normalized view. `objects`, `json` and `raw` retain
 - Contacts, documents such as invoices and orders, and parts with a status use `{ status, statusCode, statusKnown }`. Other modeled codes live under `semantic.<field>`. Unknown numeric codes keep their numeric value.
 - Document `taxRule.id` can be a number or a documented string ID. Use `semantic.taxRule` for the numeric rule code and its name. The curated builders still send numeric IDs.
 - Check accounts and transactions retain their optional wire `status` for compatibility. When present, pass it to `normalizeCheckAccountStatus` or `normalizeTransactionStatus` from `npmsevdesk` for the same three fields. For example, `"100"` means `ACTIVE` for an account and `CREATED` for a transaction. See `examples/14-remaining-curated.ts`.
+- Part `stock` is a number in curated data, and raw responses contain it as text. The prices and the tax rate of a part can also arrive as text and stay unchanged.
 - Transaction `amount` and contact `defaultDiscountAmount` are optional numbers in curated data. Raw responses can contain numbers or decimal strings. A contact discount of `null` stays in the wire response and is omitted from curated data. An explicit zero remains zero. Use the original decimal string when exact decimal arithmetic is required. Invalid amounts raise `SevdeskResponseValidationError`.
 - `client.exports.progress(hash)` returns an array of progress states or a single state with `current` and `total`. Live responses contained a single state with fractional values. Use `Array.isArray(result.data)` to distinguish the two forms. See `examples/14-remaining-curated.ts`.
 - An omitted optional `objects` array on a raw read gives `undefined` in `data` and `objects`. Curated collection reads require an array. A raw `updatecreditNote` response can contain a single credit note or wrap an array in `objects`. Check `Array.isArray(result.data)` before using array methods.
@@ -173,6 +177,37 @@ The [sevdesk OpenAPI](https://api.sevdesk.de/openapi.yaml) describes cost centre
 `InvoiceType.NORMAL` is the official `"RE"` document class. It does not change when a tenant customizes the printed invoice name or number range. `invoiceNumber` and `customerNumber` are ordinary strings (`INV-2024-0001`, `CUST-42`). See `examples/12-tenant-identifiers.ts`.
 
 For e-invoices, `einvoiceReference` sets which reference the number in `customerInternalNote` is, such as `EInvoiceReferenceType.PURCHASE_ORDER` (`"BT-13"`). Any type other than `CUSTOM` requires `propertyIsEInvoice: true` and a non-empty note. Factory create and `invoices.update()` accept it. An update uses the loaded draft when the patch omits the flag or the note, and sends only the fields the caller set. `propertyEInvoiceMail` is the recipient address on invoice and credit-note create and update; `null` clears it. Credit notes also accept `propertyIsEInvoice` on create and update. The official OpenAPI documents `propertyIsEInvoice` on invoice create, not on invoice update, credit notes, or these mail and reference fields. A live tenant has not confirmed that the API persists the extra fields.
+
+### Valid e-invoices
+
+`invoices.getXml(id)` works only if the draft contains all required data. `takeDefaultAddress` fills only the text field `address`, not the structured address. Set these fields with `invoices.create`:
+
+```ts
+const created = await client.invoices.create({
+  invoice: {
+    invoiceNumber,
+    invoiceDate: "14.12.2026",
+    deliveryDate: "14.12.2026",
+    contact: refs.contact(contactId),
+    contactPerson: refs.sevUser(userId),
+    currency: "EUR",
+    propertyIsEInvoice: true,
+    addressName: "Example GmbH",
+    addressStreet: "Example Street 1",
+    addressZip: "01067",
+    addressCity: "Dresden",
+    paymentMethod: refs.paymentMethod(paymentMethodId),
+    tax
+  },
+  positions
+});
+const xml = await client.invoices.getXml(created.data.invoice.id);
+```
+
+- **Missing data.** sevdesk answers `getXml` with 400 and code 830, and lists the fields under `missing information`, such as `document_addressCity`, `document_addressZip` or `document_paymentMethod`. Add them to an existing draft with `invoices.update`.
+- **Invoice number.** Without `invoiceNumber`, a new draft has no number yet, and `getXml` fails with code 832. sevdesk assigns the next number with the first `invoices.update`.
+- **Two addresses.** The structured fields do not change the printed text in `address`. Set both if they should match.
+- **Account data.** sevdesk also needs the address, bank details, contact data and tax number of your account, and the buyer reference and email address of the contact.
 
 ## PDF files
 
@@ -284,6 +319,8 @@ After `create`, `result.data.positions` is also empty when sevdesk returns no us
 
 Invoice finalization and contact create are multi-request workflows, not transactions.
 
+- **Unknown fields.** Curated `update` methods reject fields they do not support with `SevdeskConfigurationError` before any request. Use the raw operation to change other fields.
+- **Reminder days.** `reminders.checkEligibility` and `reminders.create` count German calendar days, also across daylight saving changes. An invoice is not overdue on its due date, only from the next day. `dueAt` and `checkedAt` hold the German day as midnight UTC, so read them with `toISOString().slice(0, 10)`.
 - **Marking as sent locks the document.** `invoices.markAsSent` and `creditNotes.markAsSent` also enshrine it. After that, `resetToDraft` fails with 422 and `Already enshrined by object`, so the SDK can no longer edit or delete the document. `book` and `resetToOpen` still work on enshrined invoices and vouchers.
 - **Order totals.** `orderPositions.update` changes the position but not the totals of the order. sevdesk recalculates them only with the next `orders.update`.
 

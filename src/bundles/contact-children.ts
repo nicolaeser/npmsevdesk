@@ -32,6 +32,8 @@ import type { CreatedAccountingContact } from "./contacts.js";
 import type { EmbedInput } from "./embed.js";
 import {
   asRequest,
+  assertKnownFields,
+  assertOnlyKeys,
   forwardCompatibleBody,
   forwardCompatibleRequest,
   numericId,
@@ -712,6 +714,11 @@ export class ContactCustomFieldsModule {
     input: ContactCustomFieldUpdateInput,
     requestOptions?: CuratedRequestOptions
   ): Promise<ContactCustomFieldUpdateResult> {
+    assertKnownFields<ContactCustomFieldUpdateInput>(
+      input,
+      { value: true },
+      "Contact custom field update"
+    );
     validateFinitePayload(input, "contact custom field update");
     const expectedContactId = numericId(contactId, "contact");
     const normalizedId = numericId(customFieldId, "contact custom field");
@@ -1166,25 +1173,6 @@ function requireRemovalConfirmation(value: ContactChildRemovalConfirmation): voi
   if (value?.confirm !== true) {
     throw new SevdeskConfigurationError(
       "Removing a contact child requires the explicit option { confirm: true }."
-    );
-  }
-}
-
-function assertOnlyKeys(
-  value: unknown,
-  allowedKeys: readonly string[],
-  label: string
-): asserts value is Readonly<Record<string, unknown>> {
-  if (value === null || typeof value !== "object" || Array.isArray(value)) {
-    throw new SevdeskConfigurationError(`${label} must be an object.`);
-  }
-  const allowed = new Set(allowedKeys);
-  const forbidden = Object.keys(value).filter((key) => !allowed.has(key));
-  if (forbidden.length > 0) {
-    throw new SevdeskConfigurationError(
-      `${label} contains unsupported field${forbidden.length === 1 ? "" : "s"}: ${forbidden.join(
-        ", "
-      )}.`
     );
   }
 }

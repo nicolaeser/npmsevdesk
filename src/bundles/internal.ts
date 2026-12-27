@@ -21,7 +21,12 @@ import {
   validatePaginationOffset,
   validateUnixTimestamp
 } from "../utils/validation.js";
-import type { DateFilter, OperationRequest, PageOptions } from "./types.js";
+import type {
+  DateFilter,
+  InvoiceAddressInput,
+  OperationRequest,
+  PageOptions
+} from "./types.js";
 
 export function asRequest<TOperationId extends keyof operations>(
   value: OperationRequest<TOperationId>,
@@ -49,6 +54,52 @@ export function forwardCompatibleRequest<TOperationId extends keyof operations, 
   return (requestOptions === undefined
     ? value
     : { ...value, options: requestOptions }) as unknown as OperationRequest<TOperationId>;
+}
+
+export function assertOnlyKeys(
+  value: unknown,
+  allowedKeys: readonly string[],
+  label: string
+): asserts value is Readonly<Record<string, unknown>> {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) {
+    throw new SevdeskConfigurationError(`${label} must be an object.`);
+  }
+  const allowed = new Set(allowedKeys);
+  const forbidden = Object.keys(value).filter((key) => !allowed.has(key));
+  if (forbidden.length > 0) {
+    throw new SevdeskConfigurationError(
+      `${label} contains unsupported field${forbidden.length === 1 ? "" : "s"}: ${forbidden.join(
+        ", "
+      )}.`
+    );
+  }
+}
+
+export type KnownFields<TFields> = { readonly [TKey in keyof Required<TFields>]: true };
+
+export function assertKnownFields<TFields extends object>(
+  value: object,
+  known: KnownFields<TFields>,
+  label: string
+): void {
+  const present =
+    value !== null && typeof value === "object" && !Array.isArray(value)
+      ? Object.fromEntries(Object.entries(value).filter(([, entry]) => entry !== undefined))
+      : value;
+  assertOnlyKeys(present, Object.keys(known), label);
+}
+
+export function invoiceAddressFields(input: InvoiceAddressInput): InvoiceAddressInput {
+  const fields: Record<string, string | null> = {};
+  for (const key of ["addressName", "addressStreet", "addressZip", "addressCity"] as const) {
+    const value = input[key];
+    if (value === undefined) continue;
+    if (value !== null && typeof value !== "string") {
+      throw new SevdeskConfigurationError(`Invoice ${key} must be a string or null.`);
+    }
+    fields[key] = value;
+  }
+  return fields;
 }
 
 export function numericId(id: EntityId, label = "entity"): number {

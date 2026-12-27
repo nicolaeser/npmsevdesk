@@ -65,6 +65,10 @@ type InvoiceBoundaryWire = Omit<
   readonly einvoiceReference?: string | null;
   readonly propertyIsEInvoice?: boolean | null;
   readonly propertyEInvoiceMail?: string | null;
+  readonly addressName?: string | null;
+  readonly addressStreet?: string | null;
+  readonly addressZip?: string | null;
+  readonly addressCity?: string | null;
 };
 
 export type SemanticCode<TMap extends EnumMap> =

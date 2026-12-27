@@ -3,7 +3,8 @@ import { InvoiceType, OrderType } from "../enums/domain-enums.js";
 import type { InvoiceTypeInput, OrderTypeInput } from "../enums/domain-enums.js";
 import type { SevdeskResult } from "../types/result.js";
 import { SevdeskConfigurationError, SevdeskResponseValidationError } from "../utils/errors.js";
-import { toUnixTimestamp, type SevdeskTimestamp } from "../utils/date.js";
+import { germanCalendarDay, toUnixTimestamp, type SevdeskTimestamp } from "../utils/date.js";
+import { validateDate } from "../utils/validation.js";
 import { mapResultData } from "../utils/result.js";
 import { enumCode } from "./internal.js";
 import type { CuratedRequestOptions } from "./types.js";
@@ -105,11 +106,10 @@ export function formatSequenceNumber(
   if (typeof format !== "string" || format.trim() === "") {
     throw new SevdeskConfigurationError("Sequence format must be a non-empty string.");
   }
-  const year = String(at.getFullYear());
-  const month = String(at.getMonth() + 1).padStart(2, "0");
+  const { year, month } = germanCalendarDay(validateDate(at, "sequence date"));
   return format
-    .replaceAll("%YYYY", year)
-    .replaceAll("%MM", month)
+    .replaceAll("%YYYY", String(year))
+    .replaceAll("%MM", String(month).padStart(2, "0"))
     .replaceAll("%NUMBER", String(nextSequence));
 }
 

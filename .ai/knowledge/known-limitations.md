@@ -158,6 +158,13 @@ confirmed with a live tenant. Evidence: `src/enums/domain-enums.ts`, `src/bundle
 `src/bundles/invoices.ts`, `src/bundles/credit-notes.ts`, `src/domain/normalizers.ts`, and
 `src/types/openapi.ts`.
 
+The vendor YAML mentions `addressStreet`, `addressZip` and `addressCity` only in the prose for
+`propertyIsEInvoice`. Live drafts stored them together with `addressName` on create and update, and
+`getXml` then returned the XML. `takeDefaultAddress` does not fill them. A new draft without
+`invoiceNumber` gets its number only with the first update, and `getXml` needs one. The fields
+exist only on curated inputs and on `SevdeskInvoice`, not in the raw types. Evidence:
+`src/bundles/internal.ts` and `test/invoice-address-and-unknown-fields.test.ts`.
+
 ## Vendor render schema still describes page images
 
 Since 7 April 2026, sevdesk render, `changeParameter`, and `sendByWithRender` responses return the

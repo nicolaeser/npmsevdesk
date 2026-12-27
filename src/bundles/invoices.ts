@@ -96,17 +96,20 @@ import {
 } from "./invoice-finalization.js";
 import {
   asRequest,
+  assertKnownFields,
   costCentreFields,
   forwardCompatibleBody,
   forwardCompatibleRequest,
+  invoiceAddressFields,
   numericId,
   requireEntityId,
   requireMatchingResultId,
   stringEnumCode,
-  wireReference
+  wireReference,
+  type KnownFields
 } from "./internal.js";
 
-export interface InvoiceUpdateInput {
+export interface InvoiceUpdateInput extends InvoiceAddressInput {
   readonly costCentre?: SevdeskReference<"CostCentre">;
   readonly header?: string;
   readonly headText?: string | null;
@@ -122,6 +125,7 @@ export interface InvoiceUpdateInput {
   readonly einvoiceReference?: EInvoiceReferenceTypeInput;
   readonly contact?: SevdeskReference<"Contact">;
   readonly contactPerson?: SevdeskReference<"SevUser">;
+  readonly paymentMethod?: SevdeskReference<"PaymentMethod">;
 }
 
 export interface InvoicePositionUpdateFields {
@@ -142,6 +146,7 @@ type InvoiceWireUpdate = components["schemas"]["Model_InvoiceUpdate"];
 import type {
   BookingInput,
   CuratedRequestOptions,
+  InvoiceAddressInput,
   InvoiceDelivery,
   InvoiceEmailDelivery,
   InvoiceFactoryInput,
@@ -451,6 +456,7 @@ export class InvoicesBundle {
     requestOptions?: CuratedRequestOptions
   ): Promise<InvoiceUpdateWorkflowResult> {
     const id = numericId(invoiceId, "invoice");
+    assertKnownFields<InvoiceUpdateInput>(input, invoiceUpdateFields, "Invoice update");
     const context = this.client.createWorkflowContext<
       "invoices.update",
       InvoiceUpdateWorkflowOperationId,
@@ -1231,9 +1237,28 @@ function assertDraftDocument(
   );
 }
 
+const invoicePositionUpdateFields: KnownFields<InvoicePositionUpdateFields> = {
+  name: true,
+  text: true,
+  quantity: true,
+  price: true,
+  priceNet: true,
+  priceGross: true,
+  taxRate: true,
+  discount: true,
+  positionNumber: true,
+  unity: true,
+  part: true
+};
+
 function buildInvoicePositionUpdatePayload(
   input: InvoicePositionUpdateInput
 ): ReturnType<typeof forwardCompatibleBody<InvoicePosWireUpdate>> {
+  assertKnownFields<InvoicePositionUpdateFields>(
+    input,
+    invoicePositionUpdateFields,
+    "Invoice position update"
+  );
   const keys = Object.keys(input);
   if (keys.length === 0) {
     throw new SevdeskConfigurationError("Invoice position update must change at least one field.");
@@ -1293,12 +1318,35 @@ function requireSingleInvoicePosition(
   return position;
 }
 
+const invoiceUpdateFields: KnownFields<InvoiceUpdateInput> = {
+  costCentre: true,
+  header: true,
+  headText: true,
+  footText: true,
+  address: true,
+  addressName: true,
+  addressStreet: true,
+  addressZip: true,
+  addressCity: true,
+  invoiceDate: true,
+  deliveryDate: true,
+  deliveryDateUntil: true,
+  currency: true,
+  customerInternalNote: true,
+  propertyIsEInvoice: true,
+  propertyEInvoiceMail: true,
+  einvoiceReference: true,
+  contact: true,
+  contactPerson: true,
+  paymentMethod: true
+};
+
 function buildInvoiceUpdatePayload(
   input: InvoiceUpdateInput,
   before: SevdeskInvoice
 ): ReturnType<
   typeof forwardCompatibleBody<
-    InvoiceWireUpdate & {
+    InvoiceWireUpdate & InvoiceAddressInput & {
       readonly einvoiceReference?: string;
       readonly propertyIsEInvoice?: boolean | null;
       readonly propertyEInvoiceMail?: string | null;
@@ -1342,7 +1390,7 @@ function buildInvoiceUpdatePayload(
     "invoice propertyEInvoiceMail"
   );
   return forwardCompatibleBody<
-    InvoiceWireUpdate & {
+    InvoiceWireUpdate & InvoiceAddressInput & {
       readonly einvoiceReference?: string;
       readonly propertyIsEInvoice?: boolean | null;
       readonly propertyEInvoiceMail?: string | null;
@@ -1352,6 +1400,7 @@ function buildInvoiceUpdatePayload(
     ...(input.headText === undefined ? {} : { headText: input.headText }),
     ...(input.footText === undefined ? {} : { footText: input.footText }),
     ...(input.address === undefined ? {} : { address: input.address }),
+    ...invoiceAddressFields(input),
     ...(input.invoiceDate === undefined ? {} : { invoiceDate: input.invoiceDate }),
     ...(input.deliveryDate === undefined ? {} : { deliveryDate: input.deliveryDate }),
     ...(input.deliveryDateUntil === undefined
@@ -1370,7 +1419,10 @@ function buildInvoiceUpdatePayload(
     ...(input.contact === undefined ? {} : { contact: wireReference(input.contact) }),
     ...(input.contactPerson === undefined
       ? {}
-      : { contactPerson: wireReference(input.contactPerson) })
+      : { contactPerson: wireReference(input.contactPerson) }),
+    ...(input.paymentMethod === undefined
+      ? {}
+      : { paymentMethod: wireReference(input.paymentMethod) })
   });
 }
 

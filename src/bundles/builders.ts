@@ -45,6 +45,7 @@ import {
   costCentreFields,
   enumCode,
   forwardCompatibleBody,
+  invoiceAddressFields,
   numericEnumCode,
   numericId,
   omitServerManagedCreateFields,
@@ -392,6 +393,7 @@ export function buildInvoicePayload<const TInput extends InvoiceFactoryInput>(
   return forwardCompatibleBody<InvoiceFactoryPayload>({
     invoice: {
       ...invoice,
+      ...invoiceAddressFields(invoice),
       ...costCentreFields(costCentre),
       ...(resolvedSmallSettlement === undefined
         ? {}

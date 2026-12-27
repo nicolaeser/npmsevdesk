@@ -12,7 +12,13 @@ import { SevdeskConfigurationError } from "../utils/errors.js";
 import { mapPaginatedResultData, mapResultData } from "../utils/result.js";
 import { contactCount } from "./contact-queries.js";
 import type { EmbedInput } from "./embed.js";
-import { asRequest, numericId, pageQueryWithEmbed, requireMatchingResultId } from "./internal.js";
+import {
+  asRequest,
+  assertKnownFields,
+  numericId,
+  pageQueryWithEmbed,
+  requireMatchingResultId
+} from "./internal.js";
 import type {
   CuratedRequestOptions,
   PageOptions,
@@ -109,6 +115,11 @@ export class ContactFieldSettingsModule {
     input: ContactFieldSettingUpdateInput,
     requestOptions?: CuratedRequestOptions
   ): Promise<DomainResult<"updateContactFieldSetting", ContactFieldSetting>> {
+    assertKnownFields<ContactFieldSettingCreateInput>(
+      input,
+      { name: true, description: true },
+      "Contact field setting update"
+    );
     validateSetting(input, false);
     const path = settingPath(settingId);
     const result = await this.client.raw.contactField.updateContactFieldSetting(

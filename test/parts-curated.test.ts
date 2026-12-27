@@ -77,6 +77,27 @@ describe("curated parts", () => {
     expect(stock.data).toBe(expected);
     expect(stock.objects).toBe(objects);
   });
+  it("returns the text stock of an article as a number in every part result", async () => {
+    const wire = { ...part, stock: "2.50" };
+    const client = clientWithAdapter((config) =>
+      jsonResponse(config, { objects: config.method === "get" ? [wire] : wire })
+    );
+    const listed = await client.parts.list();
+    expect(listed.data[0]?.stock).toBe(2.5);
+    expect(listed.objects[0]?.stock).toBe("2.50");
+    expect((await client.parts.get(3)).data.stock).toBe(2.5);
+    expect((await client.parts.update(3, { stock: 2.5 })).data.stock).toBe(2.5);
+    for (const [stock, expected] of [["0", 0], [7, 7], [null, null]] as const) {
+      const other = clientWithAdapter((config) =>
+        jsonResponse(config, { objects: [{ ...part, stock }] })
+      );
+      expect((await other.parts.get(3)).data.stock).toBe(expected);
+    }
+    const invalid = clientWithAdapter((config) =>
+      jsonResponse(config, { objects: [{ ...part, stock: "many" }] })
+    );
+    await expect(invalid.parts.get(3)).rejects.toBeInstanceOf(SevdeskResponseValidationError);
+  });
   it.each(["", " ", "5,5", "1e3", "five", null, true, [5]])(
     "rejects the invalid stock %j",
     async (objects) => {

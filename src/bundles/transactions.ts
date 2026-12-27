@@ -25,12 +25,14 @@ import {
 } from "../utils/validation.js";
 import {
   asRequest,
+  assertKnownFields,
   forwardCompatibleBody,
   forwardCompatibleRequest,
   numericEnumCode,
-  requireMatchingResultId,
   numericId,
-  wireReference
+  requireMatchingResultId,
+  wireReference,
+  type KnownFields
 } from "./internal.js";
 import type {
   CuratedRequestOptions,
@@ -246,7 +248,24 @@ function buildTransactionCreatePayload(input: TransactionCreateInput) {
   });
 }
 
+const transactionUpdateFields: KnownFields<TransactionUpdateFields> = {
+  valueDate: true,
+  entryDate: true,
+  paymtPurpose: true,
+  amount: true,
+  payeePayerName: true,
+  checkAccount: true,
+  status: true,
+  sourceTransaction: true,
+  targetTransaction: true
+};
+
 function buildTransactionUpdatePayload(input: TransactionUpdateInput) {
+  assertKnownFields<TransactionUpdateFields>(
+    input,
+    transactionUpdateFields,
+    "Transaction update"
+  );
   if (input.valueDate !== undefined) {
     validateSevdeskDateString(input.valueDate, "transaction valueDate");
   }

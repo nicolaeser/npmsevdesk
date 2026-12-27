@@ -17,11 +17,12 @@ import type { SevdeskIdInput, SevdeskObjectName, SevdeskReference } from "../typ
 import { SevdeskConfigurationError } from "../utils/errors.js";
 import {
   asRequest,
+  assertKnownFields,
   forwardCompatibleBody,
   forwardCompatibleRequest,
+  numericId,
   pageQuery,
   requireMatchingResultId,
-  numericId,
   wireReference
 } from "./internal.js";
 import type { CuratedRequestOptions, WorkflowActionReceipt } from "./types.js";
@@ -118,6 +119,7 @@ export class TagsBundle {
     input: TagUpdateInput,
     requestOptions?: CuratedRequestOptions
   ): Promise<UpdatedTagResult> {
+    assertKnownFields<TagUpdateInput>(input, { name: true }, "Tag update");
     if (typeof input.name !== "string" || input.name.trim() === "") {
       throw new SevdeskConfigurationError("Tag update requires a non-empty name.");
     }

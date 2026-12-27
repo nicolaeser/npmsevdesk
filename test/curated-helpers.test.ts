@@ -9,7 +9,7 @@ import { SevdeskConfigurationError, SevdeskResponseValidationError } from "../sr
 import { adapter, jsonResponse, requestJson } from "./helpers.js";
 
 describe("date helpers", () => {
-  it("formats local calendar dates as DD.MM.YYYY", () => {
+  it("formats calendar dates as DD.MM.YYYY", () => {
     expect(formatSevdeskDate(new Date(2026, 7, 13, 12, 0, 0))).toBe("13.08.2026");
     const noon = new Date(2026, 0, 5, 12, 0, 0);
     expect(formatSevdeskDate(toUnixTimestamp(noon))).toBe("05.01.2026");

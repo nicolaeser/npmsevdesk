@@ -102,7 +102,7 @@ describe("reminder workflows", () => {
     ]);
     expect(result.data.eligibility).toMatchObject({
       outstanding: 119,
-      overdueByDays: 11
+      overdueByDays: 12
     });
     expect(result.data.eligibility.dueAt.toISOString()).toBe("2026-07-20T00:00:00.000Z");
     expect(result.data.reminder).toMatchObject({

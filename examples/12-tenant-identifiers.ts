@@ -66,10 +66,17 @@ try {
       contact: refs.contact(42),
       contactPerson: refs.sevUser(7),
       currency: "EUR",
+      invoiceNumber: "INV-2024-0002",
       propertyIsEInvoice: true,
       customerInternalNote: "PO-2026-0815",
       einvoiceReference: EInvoiceReferenceType.PURCHASE_ORDER,
       propertyEInvoiceMail: "billing@example.com",
+      // The XML needs the structured address and a payment method.
+      addressName: "Example GmbH",
+      addressStreet: "Example Street 1",
+      addressZip: "01067",
+      addressCity: "Dresden",
+      paymentMethod: refs.paymentMethod(3),
       tax: taxes.manual.sales({
         bookkeepingSystem: "2.0",
         taxRule: "standard_taxable"

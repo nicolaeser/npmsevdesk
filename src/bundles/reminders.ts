@@ -9,6 +9,7 @@ import {
 import type { DomainResult } from "../domain/results.js";
 import type { ReminderEligibilityFailureReasonValue as ReminderEligibilityFailureReason } from "../enums/domain-enums.js";
 import type { SevdeskId, SevdeskIdInput } from "../types/references.js";
+import { germanCalendarDay } from "../utils/date.js";
 import { mapResultData } from "../utils/result.js";
 import { SevdeskConfigurationError, SevdeskResponseValidationError } from "../utils/errors.js";
 import { buildDeliveryPayload, buildEntityReference } from "./builders.js";
@@ -485,11 +486,8 @@ function checkedCalendarDate(value: Date | undefined): Date {
   if (Number.isNaN(checkedAt.getTime())) {
     throw new SevdeskConfigurationError("Reminder eligibility asOf must be a valid Date.");
   }
-  return utcCalendarDate(
-    checkedAt.getUTCFullYear(),
-    checkedAt.getUTCMonth() + 1,
-    checkedAt.getUTCDate()
-  );
+  const { year, month, day } = germanCalendarDay(checkedAt);
+  return utcCalendarDate(year, month, day);
 }
 
 function reminderDueDate(
@@ -513,11 +511,7 @@ function calendarDate(value: unknown): Date | undefined {
     const timestamp = Math.abs(value) < 100_000_000_000 ? value * 1000 : value;
     const parsed = new Date(timestamp);
     if (Number.isNaN(parsed.getTime())) return undefined;
-    return realisticUtcCalendarDate(
-      parsed.getUTCFullYear(),
-      parsed.getUTCMonth() + 1,
-      parsed.getUTCDate()
-    );
+    return realisticGermanCalendarDate(parsed);
   }
   if (typeof value !== "string") return undefined;
   const normalized = value.trim();
@@ -545,12 +539,12 @@ function calendarDate(value: unknown): Date | undefined {
   }
   const timestamp = Date.parse(normalized);
   if (!Number.isFinite(timestamp)) return undefined;
-  const parsed = new Date(timestamp);
-  return realisticUtcCalendarDate(
-    parsed.getUTCFullYear(),
-    parsed.getUTCMonth() + 1,
-    parsed.getUTCDate()
-  );
+  return realisticGermanCalendarDate(new Date(timestamp));
+}
+
+function realisticGermanCalendarDate(value: Date): Date | undefined {
+  const { year, month, day } = germanCalendarDay(value);
+  return realisticUtcCalendarDate(year, month, day);
 }
 
 function realisticUtcCalendarDate(year: number, month: number, day: number): Date | undefined {

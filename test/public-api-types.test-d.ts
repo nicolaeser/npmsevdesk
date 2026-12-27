@@ -175,6 +175,18 @@ async function verifyCuratedAndRawContracts(): Promise<void> {
     einvoiceReference: "purchase-order",
     propertyEInvoiceMail: "billing@example.com"
   });
+  await client.invoices.update(42, {
+    addressName: "Example GmbH",
+    addressStreet: null,
+    addressZip: "01067",
+    addressCity: "Dresden",
+    paymentMethod: refs.paymentMethod(3)
+  });
+  expectRejectedCall(client.invoices.update, 42, { addressZip: 1067 });
+  expectRejectedCall(client.invoices.update, 42, { addresStreet: "Example Street 1" });
+  const { addressCity } = (await client.invoices.get(42)).data;
+  expectTypeOf(addressCity).toEqualTypeOf<string | null | undefined>();
+  expectTypeOf((await client.parts.get(3)).data.stock).toEqualTypeOf<number>();
   await client.creditNotes.update(8, {
     header: "Updated",
     propertyIsEInvoice: true,

@@ -758,8 +758,7 @@ describe("draft order position mutations", () => {
       { objects: [position] }, { objects: [draft] }, {}, { objects: [after] }
     ][index]);
     const input = {
-      quantity: 3, price: null, optional: false, part: refs.part("12"), unity: refs.unity(2),
-      order: refs.order(9), id: 99
+      quantity: 3, price: null, optional: false, part: refs.part("12"), unity: refs.unity(2)
     };
     const result = await client.orderPositions.update("7", input, requestOptions);
     expect(requests()).toEqual([...readSteps, "put /OrderPos/7", "get /OrderPos/7"]);
@@ -802,7 +801,7 @@ describe("draft order position mutations", () => {
     const { client, calls } = fixture(() => ({}));
     const invalid: unknown[] = [
       {}, { price: NaN }, { positionNumber: 1.5 }, { taxRate: 120 },
-      { order: refs.order(5) }, { name: 7 }, { optional: "false" }, { part: refs.unity(2) }
+      { order: refs.order(5) }, { quantity: 3, order: refs.order(9) }, { quantity: 3, id: 99 }, { name: 7 }, { optional: "false" }, { part: refs.unity(2) }
     ];
     for (const input of invalid) {
       await expect(client.orderPositions.update(7, input as OrderPositionUpdateInput))

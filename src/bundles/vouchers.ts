@@ -41,6 +41,7 @@ import {
 } from "./positions.js";
 import {
   asRequest,
+  assertKnownFields,
   costCentreFields,
   forwardCompatibleBody,
   forwardCompatibleRequest,
@@ -49,7 +50,8 @@ import {
   pageQueryWithEmbed,
   requireEntityId,
   requireMatchingResultId,
-  wireReference
+  wireReference,
+  type KnownFields
 } from "./internal.js";
 import type {
   BinaryUpload,
@@ -645,9 +647,20 @@ function fileNameFromUpload(value: unknown): string {
   );
 }
 
+const voucherUpdateFields: KnownFields<VoucherUpdateFields> = {
+  costCentre: true,
+  voucherDate: true,
+  supplierName: true,
+  description: true,
+  payDate: true,
+  currency: true,
+  supplier: true
+};
+
 function buildVoucherUpdatePayload(
   input: VoucherUpdateInput
 ): ReturnType<typeof forwardCompatibleBody<VoucherWireUpdate>> {
+  assertKnownFields<VoucherUpdateFields>(input, voucherUpdateFields, "Voucher update");
   if (Object.keys(input).length === 0) {
     throw new SevdeskConfigurationError("Voucher update must change at least one field.");
   }

@@ -88,6 +88,18 @@ answers with 404. Use `exports.datevCsv`. The catalog in `src/client/operations.
 operation as `removed` and the retired invoice `updateStatus` path as `deprecated`. Use the
 specific delivery, booking or reset operation. There is no `reports.creditNotes` endpoint.
 
+## Calendar days and update fields
+
+- sevdesk dates mean German calendar days. `germanCalendarDay` in `src/utils/date.ts` owns the
+  conversion for reminders, `formatSevdeskDate`, `checkAccounts.balanceAt` and sequence numbers.
+  Neither UTC fields nor the machine time zone may be used for a sevdesk date. The tax modules are
+  the exception: a `Date` as `effectiveDate` uses UTC, as the taxation Instruction requires.
+- Reminder `dueAt` and `checkedAt` hold the German day as midnight UTC.
+- Curated updates that select fields must call `assertKnownFields` or `assertOnlyKeys` before the
+  first request, so that no field is dropped silently. The key lists are checked by the compiler.
+
+See `test/german-calendar.test.ts` and `test/invoice-address-and-unknown-fields.test.ts`.
+
 ## Exports, reports and receipt files
 
 - `src/bundles/export-queries.ts` converts all export and report date filters to Unix seconds with

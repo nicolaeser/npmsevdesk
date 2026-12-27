@@ -46,13 +46,15 @@ import {
 } from "./document-output.js";
 import {
   asRequest,
+  assertKnownFields,
   forwardCompatibleBody,
   forwardCompatibleRequest,
   numericId,
   pageQueryWithEmbed,
   requireEntityId,
   requireMatchingResultId,
-  wireReference
+  wireReference,
+  type KnownFields
 } from "./internal.js";
 import type {
   CuratedRequestOptions,
@@ -463,9 +465,22 @@ function assertDraftOrder(document: {
   );
 }
 
+const orderUpdateFields: KnownFields<OrderUpdateInput> = {
+  header: true,
+  headText: true,
+  footText: true,
+  address: true,
+  orderDate: true,
+  currency: true,
+  customerInternalNote: true,
+  contact: true,
+  contactPerson: true
+};
+
 function buildOrderUpdatePayload(
   input: OrderUpdateInput
 ): ReturnType<typeof forwardCompatibleBody<OrderWireUpdate>> {
+  assertKnownFields<OrderUpdateInput>(input, orderUpdateFields, "Order update");
   if (Object.keys(input).length === 0) {
     throw new SevdeskConfigurationError("Order update must change at least one field.");
   }

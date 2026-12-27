@@ -13,7 +13,12 @@ import type { SevdeskResult } from "../types/result.js";
 import { SevdeskConfigurationError } from "../utils/errors.js";
 import { mapPaginatedResultData, mapResultData } from "../utils/result.js";
 import type { RawEmbed } from "./embed.js";
-import { numericId, pageQueryWithEmbed, requireMatchingResultId } from "./internal.js";
+import {
+  assertKnownFields,
+  numericId,
+  pageQueryWithEmbed,
+  requireMatchingResultId
+} from "./internal.js";
 import type { CuratedRequestOptions, PageOptions, RequireAtLeastOne } from "./types.js";
 import { workflowWriteOptions } from "./workflow.js";
 
@@ -86,6 +91,11 @@ export class CostCentresBundle {
     requestOptions?: CuratedRequestOptions
   ): Promise<CostCentreWriteResult> {
     const target = numericId(id, "cost centre");
+    assertKnownFields<CostCentreCreateInput>(
+      input,
+      { name: true, number: true, color: true },
+      "Cost centre update"
+    );
     const result = await this.save(writeFields(input, false), requestOptions, target);
     return requireMatchingResultId(result, target);
   }

@@ -8,6 +8,13 @@ const berlinHour = new Intl.DateTimeFormat("en-GB", {
   hourCycle: "h23"
 });
 
+const berlinDay = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Europe/Berlin",
+  year: "numeric",
+  month: "numeric",
+  day: "numeric"
+});
+
 export type SevdeskTimestamp = number | Date;
 
 export type SevdeskDateInput = string | SevdeskTimestamp;
@@ -54,7 +61,17 @@ export function formatSevdeskDate(value: SevdeskTimestamp = new Date()): string 
     value instanceof Date
       ? validateDate(value, "sevdesk date")
       : new Date(validateUnixTimestamp(value, "sevdesk date") * 1_000);
-  const day = String(date.getDate()).padStart(2, "0");
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  return `${day}.${month}.${date.getFullYear()}`;
+  const { year, month, day } = germanCalendarDay(date);
+  return `${String(day).padStart(2, "0")}.${String(month).padStart(2, "0")}.${year}`;
+}
+
+export function germanCalendarDay(date: Date): {
+  readonly year: number;
+  readonly month: number;
+  readonly day: number;
+} {
+  const parts = berlinDay.formatToParts(date);
+  const part = (type: "year" | "month" | "day") =>
+    Number(parts.find((candidate) => candidate.type === type)?.value);
+  return { year: part("year"), month: part("month"), day: part("day") };
 }

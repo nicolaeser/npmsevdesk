@@ -135,6 +135,10 @@ export function normalizeInvoice(
     readonly einvoiceReference?: string | null;
     readonly propertyIsEInvoice?: boolean | null;
     readonly propertyEInvoiceMail?: string | null;
+    readonly addressName?: string | null;
+    readonly addressStreet?: string | null;
+    readonly addressZip?: string | null;
+    readonly addressCity?: string | null;
   }
 ): SevdeskInvoice {
   const record = requireRecord(value, "invoice");
@@ -248,12 +252,13 @@ export function normalizePart(
   }
 ): SevdeskPart {
   const record = requireRecord(value, "part");
-  const { id, objectName: _objectName, status, ...part } = record;
+  const { id, objectName: _objectName, status, stock, ...part } = record;
   requireObjectName(_objectName, "Part", "part");
   const normalizedStatus =
     status === undefined || status === null ? undefined : normalizePartStatus(status);
   return {
     ...part,
+    stock: stock == null ? stock : decimalAmount(stock, "part.stock"),
     id: requiredId(id, "part"),
     objectName: "Part",
     ...(normalizedStatus === undefined ? {} : normalizedStatus)

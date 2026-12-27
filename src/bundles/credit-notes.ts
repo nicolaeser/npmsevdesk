@@ -54,6 +54,7 @@ import {
 } from "./document-output.js";
 import {
   asRequest,
+  assertKnownFields,
   costCentreFields,
   forwardCompatibleBody,
   forwardCompatibleRequest,
@@ -61,7 +62,8 @@ import {
   pageQueryWithEmbed,
   requireEntityId,
   requireMatchingResultId,
-  wireReference
+  wireReference,
+  type KnownFields
 } from "./internal.js";
 import type {
   BookingInput,
@@ -712,6 +714,21 @@ function assertDraftCreditNote(creditNote: SevdeskCreditNote): void {
   }
 }
 
+const creditNoteUpdateFields: KnownFields<CreditNoteUpdateFields> = {
+  costCentre: true,
+  header: true,
+  headText: true,
+  footText: true,
+  address: true,
+  creditNoteDate: true,
+  currency: true,
+  customerInternalNote: true,
+  propertyIsEInvoice: true,
+  propertyEInvoiceMail: true,
+  contact: true,
+  contactPerson: true
+};
+
 function buildCreditNoteUpdatePayload(
   input: CreditNoteUpdateInput
 ): ReturnType<
@@ -722,6 +739,7 @@ function buildCreditNoteUpdatePayload(
     }
   >
 > {
+  assertKnownFields<CreditNoteUpdateFields>(input, creditNoteUpdateFields, "Credit-note update");
   if (Object.keys(input).length === 0) {
     throw new SevdeskConfigurationError("Credit-note update must change at least one field.");
   }

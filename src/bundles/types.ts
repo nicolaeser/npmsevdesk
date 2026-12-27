@@ -245,7 +245,14 @@ export type InvoiceCreateInput = Omit<
   readonly invoiceNumber?: string;
   readonly header?: string;
   readonly tax: SalesDocumentTaxInput;
-};
+} & InvoiceAddressInput;
+
+export interface InvoiceAddressInput {
+  readonly addressName?: string | null;
+  readonly addressStreet?: string | null;
+  readonly addressZip?: string | null;
+  readonly addressCity?: string | null;
+}
 
 type InvoicePositionModel = components["schemas"]["Model_InvoicePos"];
 export type InvoicePositionInput = Omit<

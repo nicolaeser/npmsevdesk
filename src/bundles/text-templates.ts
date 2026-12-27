@@ -20,6 +20,7 @@ import { SevdeskConfigurationError } from "../utils/errors.js";
 import { validatePaginationLimit, validatePaginationOffset } from "../utils/validation.js";
 import {
   asRequest,
+  assertKnownFields,
   forwardCompatibleBody,
   forwardCompatibleRequest,
   numericId,
@@ -87,6 +88,11 @@ export class TextTemplatesBundle {
     input: TextTemplateUpdateInput,
     requestOptions?: CuratedRequestOptions
   ): Promise<UpdatedTextTemplateResult> {
+    assertKnownFields<TextTemplateUpdateInput>(
+      input,
+      { name: true, text: true, category: true, objectType: true, textType: true },
+      "Text template update"
+    );
     const result = await this.client.raw.textTemplate.updateTextTemplate(
       forwardCompatibleRequest<"updateTextTemplate">(
         {
