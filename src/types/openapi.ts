@@ -4737,9 +4737,11 @@ export interface operations {
         content: {
           "application/json": {
             objects?: {
+              base64Encoded?: boolean;
               base64encoded?: boolean;
               content?: string;
               filename?: string;
+              mimetype?: string;
               mimeType?: string;
             };
           };
@@ -6038,9 +6040,11 @@ export interface operations {
         content: {
           "application/json": {
             objects?: {
+              base64Encoded?: boolean;
               base64encoded?: boolean;
               content?: string;
               filename?: string;
+              mimetype?: string;
               mimeType?: string;
             };
           };
@@ -6853,9 +6857,11 @@ export interface operations {
         content: {
           "application/json": {
             objects?: {
+              base64Encoded?: boolean;
               base64encoded?: boolean;
               content?: string;
               filename?: string;
+              mimetype?: string;
               mimeType?: string;
             };
           };

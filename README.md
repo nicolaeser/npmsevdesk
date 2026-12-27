@@ -168,7 +168,7 @@ For e-invoices, `einvoiceReference` sets which reference the number in `customer
 - **The `download` option** remains for compatibility and only controls a local check. By default and with `true`, a response without content raises `SevdeskResponseValidationError`. With `false`, the SDK also accepts a file name or MIME type without content.
 - **Send state.** The methods send `preventSendBy=true`, so sevdesk does not mark the document as sent. Only `markAsDownloaded: true` changes that.
 - **File names of drafts** can be just `.pdf`, as observed for a draft credit note. The SDK returns the name unchanged, so choose your own before saving the file.
-- **Raw calls.** Omit `download` from `invoiceGetPdf`, `creditNoteGetPdf` and `orderGetPdf`, and set `preventSendBy: true` yourself. With `download`, the client decodes the binary PDF as text, which damages the file beyond repair.
+- **Raw calls.** Omit `download` from `invoiceGetPdf`, `creditNoteGetPdf` and `orderGetPdf`, and set `preventSendBy: true` yourself. With `download`, the client decodes the binary PDF as text, which damages the file beyond repair. Without it, read `mimetype` and `base64Encoded` from the raw envelope. The types also keep the OpenAPI spellings `mimeType` and `base64encoded` for compatibility, but sevdesk did not send them in live checks of all three endpoints. Curated results always use `mimeType` and `base64Encoded`.
 
 ## Writes
 
