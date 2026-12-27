@@ -26,10 +26,16 @@ import type { VoucherPositionGuidanceMatch } from "../src/types-entry.js";
 declare const client: SevdeskClient;
 
 async function positionContracts(): Promise<void> {
+  const invoice = await client.invoices.listPositions(42, { countAll: true });
+  const raw = await client.raw.invoice.getInvoicePositionsById({ path: { invoiceId: 42 } });
+  expectTypeOf(raw.json.total).toEqualTypeOf<number | null | undefined>();
+  expectTypeOf(invoice.raw.data.total).toEqualTypeOf<number | null | undefined>();
+  expectTypeOf(invoice.pagination.total).toEqualTypeOf<number | undefined>();
   const bundle: OrderPositionsBundle = client.bundles.orderPositions;
   const list: OrderPositionListResult = await client.orders.listPositions("5", {
     embed: ["order", "part", "unity"]
   });
+  expectTypeOf(list.json.total).toEqualTypeOf<number | undefined>();
   const discounts: OrderDiscountListResult = await client.orders.listDiscounts(5, { embed: ["object"] });
   const related: OrderRelatedObjectListResult = await client.orders.listRelatedObjects(5, {
     includeItself: false, sortByType: true

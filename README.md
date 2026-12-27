@@ -82,6 +82,10 @@ A reported total must be a nonnegative safe integer. The SDK also accepts decima
 
 The helpers assume unique entities, including within a page. For example, IDs `"001"` and `1` match unless both rows specify different `objectName` values. For rows without IDs, identical pages are indistinguishable from an ignored offset. A repeated identity or repeated page raises `RangeError` before `paginate` yields that page. Treat earlier pages as incomplete on failure. `fetchAll` rejects without returning a partial collection. Payment booking by selector and contact upsert stop before writing if the lookup fails.
 
+**Invoice positions.** `client.invoices.listPositions(invoiceId, { countAll: true })` can receive `total: null` from `GET /Invoice/{invoiceId}/getPositions`. Since 0.7.1, the SDK treats `null` as an unknown count only for this operation. Both raw and curated results preserve `null` in `json.total` and `raw.data.total`, whose TypeScript types now include `null`. The SDK omits `pagination.total` when the count is unknown. An explicit zero remains zero.
+
+`pagination.returned` counts rows on this page only. A short nonempty page with an unknown total cannot establish completeness. The endpoint can repeat positions at different offsets even without `countAll`. See [the invoice positions example](https://github.com/nicolaeser/npmsevdesk/blob/main/examples/13-sequences-users-and-dates.ts).
+
 ## Voucher positions and assets
 
 Read `position.isAsset` from `result.data` after `vouchers.listPositions(id)` or from `result.data.positions` after `vouchers.create(...)`. Check for `true`, `false` or `undefined` (missing or unrecognized). Recognized `net` values become booleans. Other values stay as sevdesk sent them, so narrow `net` with `typeof position.net === "boolean"` before use. When upgrading from 0.5.0, replace comparisons of either field with `"1"` or `"0"`. For a raw row, use `readVoucherPositionAsset(row)` from `npmsevdesk`. It accepts booleans, 1/0 and their string forms, including `"false"`. Never use `Boolean(row.isAsset)` on wire data. Factory inputs take booleans.

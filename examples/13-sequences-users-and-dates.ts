@@ -56,12 +56,15 @@ try {
     ]
   });
   console.log(recurring.invoice.invoiceType, recurring.invoice.accountNextInvoice);
+
+  // A short page can still have an unknown total even with countAll enabled.
   const positions = await client.invoices.listPositions(42, {
     limit: 50,
     countAll: true,
     embed: ["part", "unity"]
   });
-  console.log(positions.data[0]?.taxRate, positions.pagination);
+  const { returned, total } = positions.pagination;
+  console.log("Positions on this page", returned, "Total", total ?? "unknown");
 
   // This can change the first line's price and permanently lock the invoice.
   if (process.env.SEVDESK_ALLOW_DOCUMENT_WRITES === "true") {

@@ -5,6 +5,7 @@ import {
   ExpenseTaxRule,
   fetchAll,
   matchVoucherPositionGuidance,
+  paginate,
   rawEnumCode,
   readVoucherPositionAsset,
   RecurringInterval,
@@ -40,6 +41,100 @@ const order = { id: "5", objectName: "Order" };
 const position = { id: "007", objectName: "OrderPos", order, quantity: "1" };
 const draft = { ...order, status: "100" };
 const requestOptions = { timeoutMs: 1234, resourceVersion: "2.0" } as const;
+
+describe("invoice position pagination", () => {
+  const row = { id: "007", objectName: "InvoicePos", invoice: { id: "42", objectName: "Invoice" } };
+
+  it("preserves a null total on the wire and leaves a short page inconclusive", async () => {
+    const wire = { objects: [row], total: null };
+    const { client, calls, requests } = fixture(() => structuredClone(wire));
+    const query = { limit: 50, offset: 0, countAll: true };
+    const raw = await client.raw.invoice.getInvoicePositionsById({ path: { invoiceId: 42 }, query });
+    const curated = await client.invoices.listPositions(42, query);
+
+    expect(requests()).toEqual(["get /Invoice/42/getPositions", "get /Invoice/42/getPositions"]);
+    for (const call of calls) {
+      expect(new URL(axios.getUri(call)).search).toBe("?limit=50&offset=0&countAll=true");
+      expect(call.data).toBeUndefined();
+    }
+    expect(raw.data).toEqual(wire.objects);
+    expect(curated.data).toEqual([{ ...row, id: "7" }]);
+    for (const result of [raw, curated]) {
+      expect(result.pagination).toStrictEqual({ limit: 50, offset: 0, returned: 1 });
+      expect(result.objects).toEqual(wire.objects);
+      expect(result.json).toEqual(wire);
+      expect(result.raw.data).toEqual(wire);
+      expect(result.toJSON()).toEqual(wire);
+    }
+  });
+
+  it("continues past a short page with a null total until the empty page", async () => {
+    const { client, calls } = fixture((_, index) => ({
+      objects: index === 0 ? [row] : [], total: null
+    }));
+    const result = await fetchAll((page) => client.invoices.listPositions(42, page), {
+      limit: 50, maxPages: 2
+    });
+    expect(calls.map((call) => call.params)).toEqual([
+      { limit: 50, offset: 0, countAll: true },
+      { limit: 50, offset: 1, countAll: true }
+    ]);
+    expect(result.items.map((item) => item.id)).toEqual(["7"]);
+    expect(result.pages[1]?.pagination).toStrictEqual({
+      limit: 50, offset: 1, returned: 0, hasMore: false
+    });
+  });
+
+  it.each([
+    { count: "null", query: { countAll: true }, wire: { total: null } },
+    { count: "omitted", query: {}, wire: {} }
+  ])("rejects repeated positions with the total $count", async ({ query, wire }) => {
+    const { client, calls } = fixture(() => ({ objects: [row], ...wire }));
+    const pages = paginate(
+      ({ limit, offset }) => client.invoices.listPositions(42, { limit, offset, ...query }),
+      { limit: 1, maxPages: 2 }
+    );
+    const first = await pages.next();
+    expect(first.value?.pagination).toStrictEqual({
+      limit: 1, offset: 0, returned: 1, hasMore: true, nextOffset: 1
+    });
+    await expect(pages.next()).rejects.toMatchObject({
+      name: "RangeError", message: expect.stringMatching(/repeat.*offset/i)
+    });
+    expect(calls.map((call) => call.params)).toEqual([
+      { limit: 1, offset: 0, ...query },
+      { limit: 1, offset: 1, ...query }
+    ]);
+  });
+
+  it.each([0, "0"])("keeps an explicit zero total of %j", async (total) => {
+    const { client } = fixture(() => ({ objects: [], total }));
+    const result = await client.invoices.listPositions(42, { countAll: true });
+    expect(result.pagination).toStrictEqual({ offset: 0, returned: 0, total: 0, hasMore: false });
+    expect(result.json.total).toBe(total);
+  });
+
+  it.each([false, "", "null", "1.5", -1, 0.5, 2 ** 53])(
+    "rejects a malformed total of %j",
+    async (total) => {
+      const { client } = fixture(() => ({ objects: [row], total }));
+      await expect(client.invoices.listPositions(42, { countAll: true }))
+        .rejects.toThrow(SevdeskResponseValidationError);
+    }
+  );
+
+  it("keeps null totals invalid on other endpoints", async () => {
+    const { client } = fixture(() => ({ objects: [], total: null }));
+    await expect(client.invoices.list({ countAll: true }))
+      .rejects.toThrow(SevdeskResponseValidationError);
+    await expect(client.raw.invoicePos.getInvoicePos({ query: { countAll: true } }))
+      .rejects.toThrow(SevdeskResponseValidationError);
+    await expect(client.orders.listPositions(42, { countAll: true }))
+      .rejects.toThrow(SevdeskResponseValidationError);
+    await expect(client.request({ method: "GET", path: "/CustomCollection" }))
+      .rejects.toThrow(SevdeskResponseValidationError);
+  });
+});
 
 describe("curated position and order collections", () => {
   it("uses each position endpoint's parent filter and preserves wire rows and pagination", async () => {

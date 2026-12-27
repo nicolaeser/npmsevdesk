@@ -1,5 +1,5 @@
 import type { AxiosHeaders, AxiosResponse } from "axios";
-import type { ReadArrayContract } from "../client/operations.js";
+import { readArrayContracts, type OperationId, type ReadArrayContract } from "../client/operations.js";
 import type { PaginatedSevdeskResult } from "../types/pagination-result.js";
 import type { PaginationMetadata, PrimaryData, SevdeskResult } from "../types/result.js";
 import { SevdeskResponseValidationError } from "./errors.js";
@@ -8,12 +8,13 @@ import { safeAxiosResponse } from "./axios-security.js";
 export function createResult<TJson, TRequestBody = unknown>(
   raw: AxiosResponse<TJson, TRequestBody>,
   query?: Readonly<Record<string, unknown>>,
-  arrayContract?: ReadArrayContract
+  operationId?: OperationId
 ): SevdeskResult<TJson, PrimaryData<TJson>, TRequestBody> {
   const safeRaw = safeAxiosResponse(raw);
   const json = safeRaw.data;
+  const arrayContract = operationId === undefined ? undefined : readArrayContracts[operationId];
   const objects = extractObjects(json, arrayContract);
-  const pagination = extractPagination(json, objects, query);
+  const pagination = extractPagination(json, objects, query, operationId);
   const requestId = headerValue(safeRaw.headers, "x-request-id");
   return {
     data: objects,
@@ -90,12 +91,13 @@ export function extractObjects<TJson>(
 function extractPagination(
   json: unknown,
   objects: unknown,
-  query?: Readonly<Record<string, unknown>>
+  query?: Readonly<Record<string, unknown>>,
+  operationId?: OperationId
 ): PaginationMetadata | undefined {
   if (!Array.isArray(objects)) return undefined;
   const limit = finiteNumber(query?.limit);
   const offset = finiteNumber(query?.offset) ?? 0;
-  const total = isRecord(json) ? paginationTotal(json.total) : undefined;
+  const total = isRecord(json) ? paginationTotal(json.total, operationId) : undefined;
   const returned = objects.length;
   const next = offset + returned;
   const hasMore =
@@ -136,8 +138,10 @@ function headerValue(headers: AxiosResponse["headers"], name: string): string | 
   return value === undefined || value === null ? undefined : String(value);
 }
 
-function paginationTotal(value: unknown): number | undefined {
-  if (value === undefined) return undefined;
+function paginationTotal(value: unknown, operationId?: OperationId): number | undefined {
+  if (value === undefined || (value === null && operationId === "getInvoicePositionsById")) {
+    return undefined;
+  }
   const total = typeof value === "string" && /^\d+$/.test(value.trim()) ? Number(value) : value;
   if (typeof total !== "number" || !Number.isSafeInteger(total) || total < 0) {
     throw new SevdeskResponseValidationError("sevdesk returned an invalid pagination total.", {

@@ -5807,7 +5807,7 @@ export interface operations {
         content: {
           "application/json": {
             objects: components["schemas"]["Model_InvoicePosResponse"][];
-            total?: number;
+            total?: number | null;
           };
         };
       };
