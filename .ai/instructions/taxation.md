@@ -99,6 +99,9 @@ loaded for any remote request or document write.
   custom `taxSet` requirements.
 - Manual OSS presets must resolve the destination with `client.lookup.country({ code })`; a sevdesk
   country ID must not be hard-coded.
+- In bookkeeping system 2.0, credit notes with `PROVISION`, `ROYALTY_ASSIGNED` or
+  `ROYALTY_UNASSIGNED` must use a `CreditNoteExpenseTaxRule`. `UNDERACHIEVEMENT` must keep the
+  sales rule of the corrected invoice.
 - OSS rules 18–20 or rule 21 credit notes must use
   `CreditNoteBookingCategory.UNDERACHIEVEMENT` and exactly one source. Bookkeeping system 2.0
   accepts `refSrcInvoice` only; legacy 1.0 may accept `refSrcVoucher`. The two sources must not be

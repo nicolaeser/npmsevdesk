@@ -3,6 +3,7 @@ import type { ResultFor } from "../types/operation.js";
 import { SevdeskResponseValidationError } from "../utils/errors.js";
 import { mapPaginatedResultData, mapResultData } from "../utils/result.js";
 import {
+  decimalAmount,
   normalizeContact,
   normalizeCreatedCreditNote,
   normalizeCreatedInvoice,
@@ -214,12 +215,7 @@ export function mapPartResult(result: ResultFor<operations["getPartById"]>): Par
 }
 
 export function mapPartStockResult(result: ResultFor<operations["partGetStock"]>): PartStockResult {
-  const stock = requireValue(result.data, "part stock");
-  if (typeof stock !== "number" || !Number.isFinite(stock)) {
-    throw new SevdeskResponseValidationError("sevdesk returned invalid part stock.", {
-      value: result.data
-    });
-  }
+  const stock = decimalAmount(requireValue(result.data, "part stock"), "part stock");
   return mapResultData(result, stock);
 }
 

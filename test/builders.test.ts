@@ -95,7 +95,7 @@ describe("payload builders", () => {
       positions
     });
     const creditNote = buildCreditNotePayload({
-      creditNote: { ...sales, creditNoteDate: "2026-07-30" },
+      creditNote: { ...sales, tax: manualExpenseTax(), creditNoteDate: "2026-07-30" },
       positions
     });
     const voucher = buildVoucherPayload({
@@ -346,7 +346,7 @@ describe("payload builders", () => {
       contact: refs.contact(1),
       contactPerson: refs.sevUser(2),
       currency: "EUR",
-      tax: manualSalesTax()
+      tax: manualExpenseTax()
     };
     const positions = [{ quantity: 1, price: 1, taxRate: 19, unity: refs.unity(1) }] as const;
     expect(
@@ -575,7 +575,7 @@ describe("payload builders", () => {
           contact: refs.contact(1),
           contactPerson: refs.sevUser(2),
           currency: "EUR",
-          tax: manualSalesTax()
+          tax: manualExpenseTax()
         },
         positions: [{ quantity: 1, price: 1, taxRate: 19, unity: refs.unity(1) }]
       })
@@ -597,7 +597,7 @@ describe("payload builders", () => {
             tax: taxes.manual.sales({ bookkeepingSystem: "2.0", taxRule })
           },
           positions: [{ quantity: 1, price: 1, taxRate, unity: refs.unity(1) }]
-        })
+        } as never)
       ).toThrow(/bookingCategory UNDERACHIEVEMENT/);
     }
     const payload = buildCreditNotePayload({

@@ -1,4 +1,6 @@
 import {
+  CreditNoteBookingCategory,
+  CreditNoteExpenseTaxRule,
   EInvoiceReferenceType,
   InvoiceType,
   SevdeskLookupNotFoundError,
@@ -91,14 +93,18 @@ try {
   const creditNotePayload = buildCreditNotePayload({
     creditNote: {
       creditNoteDate: "01.01.2026",
+      deliveryDate: "2026-01-01",
       contact: refs.contact(42),
       contactPerson: refs.sevUser(7),
       currency: "EUR",
       propertyIsEInvoice: true,
       propertyEInvoiceMail: "billing@example.com",
-      tax: taxes.manual.sales({
+      // A commission credit note is an expense. To correct an invoice, use "underachievement"
+      // with refSrcInvoice and the sales tax rule of that invoice.
+      bookingCategory: CreditNoteBookingCategory.PROVISION,
+      tax: taxes.manual.expense({
         bookkeepingSystem: "2.0",
-        taxRule: "standard_taxable"
+        taxRule: CreditNoteExpenseTaxRule.DEDUCTIBLE_INPUT_TAX
       })
     },
     positions: [

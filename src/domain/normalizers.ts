@@ -512,6 +512,15 @@ export function requireSingle<T>(value: readonly T[] | undefined, resource: stri
   return collection[0];
 }
 
+export function requireObject<T extends object>(
+  value: T | readonly T[] | null | undefined,
+  resource: string
+): T {
+  return Array.isArray(value)
+    ? requireSingle(value as readonly T[], resource)
+    : requireValue(value as T | null | undefined, resource);
+}
+
 export function requireValue<T>(value: T | null | undefined, resource: string): T {
   if (value === undefined || value === null) {
     throw new SevdeskResponseValidationError(
@@ -566,7 +575,7 @@ function normalizeBoolean(value: unknown, field: string): boolean {
   });
 }
 
-function decimalAmount(value: unknown, field: string): number {
+export function decimalAmount(value: unknown, field: string): number {
   if (typeof value === "number" && Math.abs(value) <= Number.MAX_SAFE_INTEGER) return value;
   if (typeof value === "string") {
     const text = value.trim();

@@ -4315,7 +4315,9 @@ export interface operations {
       200: {
         content: {
           "application/json": {
-            objects?: components["schemas"]["Model_ContactCustomFieldSettingResponse"][];
+            objects?:
+              | components["schemas"]["Model_ContactCustomFieldSettingResponse"][]
+              | components["schemas"]["Model_ContactCustomFieldSettingResponse"];
           };
         };
       };
@@ -5689,7 +5691,7 @@ export interface operations {
       200: {
         content: {
           "application/json": {
-            objects?: number;
+            objects?: number | string;
           };
         };
       };

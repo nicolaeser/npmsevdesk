@@ -2,8 +2,8 @@ import type { SevdeskClient } from "../client/sevdesk-client.js";
 import {
   normalizeNamed,
   requireCollection,
-  requireSingle,
-  requireValue
+  requireObject,
+  requireSingle
 } from "../domain/normalizers.js";
 import type { DomainResult, PaginatedDomainResult } from "../domain/results.js";
 import type { components } from "../types/openapi.js";
@@ -100,7 +100,7 @@ export class ContactFieldSettingsModule {
     );
     return mapResultData(
       result,
-      normalizeSetting(requireSingle(result.data, "contact field setting"))
+      normalizeSetting(requireObject(result.data, "contact field setting"))
     );
   }
 
@@ -123,7 +123,7 @@ export class ContactFieldSettingsModule {
         workflowWriteOptions(requestOptions)
       )
     );
-    const setting = normalizeSetting(requireValue(result.data, "contact field setting"));
+    const setting = normalizeSetting(requireObject(result.data, "contact field setting"));
     return requireMatchingResultId(
       mapResultData(result, setting),
       path.contactCustomFieldSettingId

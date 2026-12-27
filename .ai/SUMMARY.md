@@ -17,8 +17,9 @@ stated activation matches the task.
 
 - [known-limitations.md](knowledge/known-limitations.md) — Records verified unresolved repository
   gaps and must be loaded for package validation, dependency, or release work, low-level
-  VAT-evidence decisions, voucher tax rules, cost centres, e-invoice reference types, voucher
-  asset flags, accounting types, export and DATEV routes, or document rendering.
+  VAT-evidence decisions, voucher and credit note tax rules, reminder balances, sending documents,
+  order totals, cost centres, e-invoice reference types, voucher asset flags, accounting types,
+  export and DATEV routes, or document rendering.
 - [sdk-surface.md](knowledge/sdk-surface.md) — Maps the public client layers and naming and must
   be loaded when adopting the package or choosing between curated, lookup, tax, and raw calls.
 - [tenant-identifiers.md](knowledge/tenant-identifiers.md) — Separates official document-class

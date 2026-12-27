@@ -201,6 +201,41 @@ describe("contact field definitions", () => {
     ]);
   });
 
+  it("accepts a single object or a one-item array after every field write", async () => {
+    const field = {
+      id: "9", objectName: "ContactCustomField", contact: refs.contact(4), value: "North"
+    };
+    for (const wrap of [(value: unknown) => value, (value: unknown) => [value]]) {
+      const { contacts, calls } = fixture(
+        { objects: wrap(setting) },
+        { objects: wrap(setting) },
+        { objects: wrap(field) },
+        { objects: [field] },
+        { objects: wrap(field) }
+      );
+      const { customFields } = contacts;
+      const created = await customFields.settings.create({ name: "Team" });
+      expect(created.data).toEqual(setting);
+      expect(created.objects).toEqual(wrap(setting));
+      expect((await customFields.settings.update(6, { name: "Team" })).data).toEqual(setting);
+      const added = await customFields.create(4, {
+        setting: refs.contactCustomFieldSetting(6), value: "North"
+      });
+      expect(added.data).toEqual(field);
+      const updated = await customFields.update(4, 9, { value: "North" });
+      expect(updated.data.customField).toEqual(field);
+      expect(calls).toHaveLength(5);
+    }
+    for (const objects of [null, [], [setting, setting], "6"]) {
+      const { contacts } = fixture({ objects }, { objects });
+      await expect(contacts.customFields.settings.create({ name: "Team" })).rejects.toBeInstanceOf(
+        SevdeskResponseValidationError
+      );
+      await expect(contacts.customFields.settings.update(6, { name: "Team" })).rejects
+        .toBeInstanceOf(SevdeskResponseValidationError);
+    }
+  });
+
   it("rejects incomplete or ambiguous inputs and mismatching setting responses", async () => {
     const { contacts, calls } = fixture({ objects: [setting] }, { objects: [setting, setting] });
     const { settings } = contacts.customFields;

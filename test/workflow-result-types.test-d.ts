@@ -180,7 +180,6 @@ async function verifyInputCorrelatedWorkflowResults(): Promise<void> {
   const reminderEligibilityInvoiceId: string = reminder.data.eligibility.invoice.id;
   const reminderOperation:
     | "getInvoiceById"
-    | "getOpenInvoiceReminderDebit"
     | "getLastDunning"
     | "createInvoiceReminder"
     | "sendInvoiceViaEMail"

@@ -1,9 +1,10 @@
 # Known limitations
 
 This document applies when planning package validation, dependency, or release work, relying on
-published repository context, using low-level VAT-ID evidence, voucher tax rules, cost centre
-contracts, e-invoice reference types, voucher asset flags or accounting types, export and DATEV
-routes, or reading document render responses.
+published repository context, using low-level VAT-ID evidence, voucher and credit note tax rules,
+reminder balances, sending documents, order totals, cost centre contracts, e-invoice reference
+types, voucher asset flags or accounting types, export and DATEV routes, or reading document
+render responses.
 These are verified current gaps, not approved conventions; the cited sources must be checked again
 before acting. An entry must be removed when its underlying gap is closed.
 
@@ -70,6 +71,30 @@ rate, and `taxes.checkVoucherCompatibility` covers the account.
 The YAML allows 0, 7 and 19 % for rule 8, but sevdesk rejects 7 and 19 % with 422. The SDK follows
 the YAML and sends these rates. Evidence: `src/taxes/constants.ts`, `src/taxes/validation.ts` and
 `test/booking-and-tax-rules.test.ts`.
+
+## Credit note tax rules depend on the booking category
+
+In bookkeeping system 2.0, sevdesk accepts only expense rules 9 (0, 7 and 19 %), 10, 12, 13 and 14
+(0 %) for `PROVISION`, `ROYALTY_ASSIGNED` and `ROYALTY_UNASSIGNED`. Rules 1, 8, 11, 16 and 22 were
+rejected with 422. The vendor YAML shows sales rules in its examples and does not mention this.
+`CreditNoteExpenseTaxRule` holds the accepted rules. `UNDERACHIEVEMENT` keeps the sales rule of the
+invoice. For bookkeeping system 1.0 nothing was measured, so both directions stay allowed.
+Evidence: `src/bundles/builders.ts` and `test/credit-note-tax-rules.test.ts`.
+
+## Reminder debit does not contain the invoice balance
+
+`getOpenInvoiceReminderDebit` returned 0 for sent, overdue and unpaid invoices, even after a
+reminder existed. `src/bundles/reminders.ts` therefore uses `sumGross` and `paidAmount`. sevdesk
+sends `paidAmount: null` for some unpaid invoices, which counts as 0 only while the status is
+`OPEN`. The raw operation remains available. Evidence: `test/reminders.test.ts`.
+
+## Sending locks documents, and position updates keep old order totals
+
+`PUT /Invoice/{id}/sendBy` and `PUT /CreditNote/{id}/sendBy` enshrine the document at once.
+`resetToDraft` then fails with 422, while `bookAmount` and `resetToOpen` still work on enshrined
+invoices and vouchers. A workflow that marks a document as sent cannot be undone by the SDK.
+`PUT /OrderPos/{id}` does not change the order totals. Only a later `PUT /Order/{id}` recalculates
+them. The vendor YAML documents neither behavior.
 
 ## Some export routes can stall on the server
 

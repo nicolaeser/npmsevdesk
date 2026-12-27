@@ -2,6 +2,7 @@ import { expectTypeOf } from "vitest";
 import { expectRejectedCall } from "./type-assertions.js";
 import {
   BookkeepingSystem,
+  CreditNoteExpenseTaxRule,
   EuConsumerTaxation,
   ExpenseTaxRule,
   resolveTaxSelection,
@@ -16,6 +17,7 @@ import {
   type SalesTaxRuleValue,
   type VoucherRevenueTaxRuleValue,
   type SevdeskClient,
+  type CreditNoteExpenseTaxRuleValue,
   type CreditNoteFactoryInput,
   type GermanSaleDecision,
   type GermanSaleQuoteResult,
@@ -156,6 +158,63 @@ const invalidResolvedOssVoucher = {
   positions: [{ net: true, sumNet: 100, accountDatev: refs.accountDatev(1) }]
 } as const;
 expectTypeOf(invalidResolvedOssVoucher).not.toExtend<VoucherFactoryInput>();
+
+const creditNoteBase = {
+  creditNoteDate: "2026-07-31",
+  contact: refs.contact(1),
+  contactPerson: refs.sevUser(2),
+  currency: "EUR"
+} as const;
+const creditNotePosition = { quantity: 1, price: 10, unity: refs.unity(1) } as const;
+const commission = {
+  creditNote: { ...creditNoteBase, tax: currentExpense },
+  positions: [creditNotePosition]
+} satisfies CreditNoteFactoryInput;
+const royalty = {
+  creditNote: {
+    ...creditNoteBase,
+    bookingCategory: "ROYALTY_ASSIGNED",
+    tax: taxes.manual.expense({
+      bookkeepingSystem: "2.0",
+      taxRule: CreditNoteExpenseTaxRule.REVERSE_CHARGE_13B_1_EU
+    })
+  },
+  positions: [{ ...creditNotePosition, taxRate: 0 }]
+} satisfies CreditNoteFactoryInput;
+const correction = {
+  creditNote: {
+    ...creditNoteBase,
+    bookingCategory: "UNDERACHIEVEMENT",
+    refSrcInvoice: 77,
+    tax: currentSales
+  },
+  positions: [creditNotePosition]
+} satisfies CreditNoteFactoryInput;
+void [commission, royalty, correction];
+async function resolvedForEitherSystem() {
+  const { data: tax } = await client.taxes.resolve(taxes.expense.deductible({ rate: 19 }));
+  return client.creditNotes.create({
+    creditNote: { ...creditNoteBase, tax },
+    positions: [creditNotePosition]
+  });
+}
+void resolvedForEitherSystem;
+const commissionWithSalesRule = {
+  creditNote: { ...creditNoteBase, bookingCategory: "PROVISION", tax: currentSales },
+  positions: [creditNotePosition]
+} as const;
+expectTypeOf(commissionWithSalesRule).not.toExtend<CreditNoteFactoryInput>();
+const correctionWithExpenseRule = {
+  creditNote: {
+    ...creditNoteBase,
+    bookingCategory: "UNDERACHIEVEMENT",
+    refSrcInvoice: 77,
+    tax: currentExpense
+  },
+  positions: [creditNotePosition]
+} as const;
+expectTypeOf(correctionWithExpenseRule).not.toExtend<CreditNoteFactoryInput>();
+expectTypeOf<CreditNoteExpenseTaxRuleValue>().toEqualTypeOf<9 | 10 | 12 | 13 | 14>();
 
 const missingCreditNoteSource = {
   creditNote: {

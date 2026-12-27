@@ -69,6 +69,21 @@ describe("curated parts", () => {
     const stock = await client.parts.getStock(3);
     expect(stock.data).toBe(12);
   });
+  it.each([
+    ["5", 5], ["0", 0], ["2.50", 2.5], ["-1.25", -1.25], [7, 7], [0.5, 0.5]
+  ])("returns the stock %j as a number", async (objects, expected) => {
+    const client = clientWithAdapter((config) => jsonResponse(config, { objects }));
+    const stock = await client.parts.getStock(3);
+    expect(stock.data).toBe(expected);
+    expect(stock.objects).toBe(objects);
+  });
+  it.each(["", " ", "5,5", "1e3", "five", null, true, [5]])(
+    "rejects the invalid stock %j",
+    async (objects) => {
+      const client = clientWithAdapter((config) => jsonResponse(config, { objects }));
+      await expect(client.parts.getStock(3)).rejects.toBeInstanceOf(SevdeskResponseValidationError);
+    }
+  );
   it("builds semantic create/update payloads and returns normalized resources", async () => {
     const requests: Array<{
       readonly method?: string;

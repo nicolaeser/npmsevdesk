@@ -83,9 +83,9 @@ const eInvoiceCreditNote = {
     currency: "EUR",
     propertyIsEInvoice: true,
     propertyEInvoiceMail: "cn@example.com",
-    tax: taxes.manual.sales({
+    tax: taxes.manual.expense({
       bookkeepingSystem: "2.0",
-      taxRule: TaxRule.STANDARD_TAXABLE
+      taxRule: TaxRule.DEDUCTIBLE_INPUT_TAX
     })
   },
   positions: [invoicePosition]

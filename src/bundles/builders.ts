@@ -32,6 +32,7 @@ import {
   resolveTaxRuleCode,
   taxRateForPosition
 } from "../taxes/validation.js";
+import { CreditNoteExpenseTaxRule } from "../taxes/constants.js";
 import type { ResolvedTaxPlan, VoucherRevenueTaxConfiguration } from "../taxes/types.js";
 import { SevdeskConfigurationError } from "../utils/errors.js";
 import {
@@ -793,7 +794,7 @@ export function buildCreditNotePayload<const TInput extends CreditNoteFactoryInp
   );
   assertTaxDocument({
     resource: "credit-note",
-    direction: "revenue",
+    direction: creditNoteTaxDirection(tax, normalizedBookingCategory),
     tax: tax as unknown as Readonly<Record<string, unknown>>,
     positionTaxRates,
     ...(typeof resolvedSmallSettlement === "boolean"
@@ -1123,6 +1124,13 @@ function validateInvoiceTaxRule(
   }
 }
 
+const creditNoteExpenseTaxRules = new Set<number>(Object.values(CreditNoteExpenseTaxRule));
+const expenseCreditNoteCategories = new Set<string>([
+  CreditNoteBookingCategory.PROVISION,
+  CreditNoteBookingCategory.ROYALTY_ASSIGNED,
+  CreditNoteBookingCategory.ROYALTY_UNASSIGNED
+]);
+
 function validateCreditNoteTaxRule(
   taxRule: number | undefined,
   bookingCategory: string,
@@ -1154,4 +1162,24 @@ function validateCreditNoteTaxRule(
       `Credit-note tax rule ${taxRule} requires bookingCategory UNDERACHIEVEMENT.`
     );
   }
+  if (
+    expenseCreditNoteCategories.has(bookingCategory) &&
+    Object.values(TaxRule).includes(taxRule as never) &&
+    !creditNoteExpenseTaxRules.has(taxRule)
+  ) {
+    throw new SevdeskConfigurationError(
+      `Credit-note bookingCategory ${bookingCategory} requires expense tax rule ${[
+        ...creditNoteExpenseTaxRules
+      ].join(", ")}; received ${taxRule}. Use taxes.manual.expense(), or bookingCategory UNDERACHIEVEMENT with refSrcInvoice to correct an invoice.`
+    );
+  }
+}
+
+function creditNoteTaxDirection(
+  tax: BuilderTaxInput,
+  bookingCategory: string
+): "revenue" | "expense" {
+  if (!expenseCreditNoteCategories.has(bookingCategory)) return "revenue";
+  if (tax.bookkeepingSystem === "2.0") return "expense";
+  return isResolvedTaxPlan(tax) ? tax.direction : "revenue";
 }

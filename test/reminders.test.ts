@@ -17,6 +17,8 @@ function sourceInvoice(overrides: Readonly<Record<string, unknown>> = {}) {
     invoiceDate: "2026-07-01",
     timeToPay: "14",
     status: "200",
+    sumGross: "119",
+    paidAmount: 0,
     ...overrides
   };
 }
@@ -24,7 +26,6 @@ function sourceInvoice(overrides: Readonly<Record<string, unknown>> = {}) {
 function preflightResponse(
   config: InternalAxiosRequestConfig,
   options: {
-    readonly outstanding?: number;
     readonly source?: Readonly<Record<string, unknown>>;
     readonly lastDunning?: Readonly<Record<string, unknown>> | null;
   } = {}
@@ -32,11 +33,6 @@ function preflightResponse(
   if (config.url === "/Invoice/42") {
     return jsonResponse(config, {
       objects: [options.source ?? sourceInvoice()]
-    });
-  }
-  if (config.url === "/Invoice/Factory/getOpenInvoiceReminderDebit") {
-    return jsonResponse(config, {
-      objects: options.outstanding ?? 119
     });
   }
   if (config.url === "/Invoice/42/getLastDunning") {
@@ -100,7 +96,6 @@ describe("reminder workflows", () => {
     expect(result.workflow).toBe("reminders.create");
     expect(result.steps.map((step) => step.operationId)).toEqual([
       "getInvoiceById",
-      "getOpenInvoiceReminderDebit",
       "getLastDunning",
       "createInvoiceReminder",
       "invoiceSendBy"
@@ -118,12 +113,6 @@ describe("reminder workflows", () => {
     expect(result.data.delivery).toMatchObject({
       id: "43",
       status: "OPEN"
-    });
-    const debitCall = calls.find(
-      (call) => call.url === "/Invoice/Factory/getOpenInvoiceReminderDebit"
-    );
-    expect(debitCall?.params).toEqual({
-      invoice: { id: 42, objectName: "Invoice" }
     });
     const createCall = calls.find((call) => call.url === "/Invoice/Factory/createInvoiceReminder");
     expect(createCall?.params).toEqual({
@@ -236,7 +225,6 @@ describe("reminder workflows", () => {
     ).rejects.toMatchObject({ reason: "UNSENT_LAST_REMINDER" });
     expect(calls).toEqual([
       "/Invoice/42",
-      "/Invoice/Factory/getOpenInvoiceReminderDebit",
       "/Invoice/42/getLastDunning"
     ]);
   });
@@ -323,13 +311,68 @@ describe("reminder workflows", () => {
     expect(result.data.delivery).toEqual({ sent: true });
     expect(result.steps.at(-1)?.operationId).toBe("sendInvoiceViaEMail");
   });
+  it.each([
+    ["an unpaid invoice with null", { paidAmount: null }, 119],
+    ["an unpaid invoice without the field", { paidAmount: undefined }, 119],
+    ["a partial payment", { status: "750", paidAmount: 100.1 }, 18.9],
+    ["a partial payment as text", { status: "750", sumGross: 119, paidAmount: "19.50" }, 99.5]
+  ])("derives the outstanding balance of %s from the invoice", async (_label, source, expected) => {
+    const calls: string[] = [];
+    const client = createSevdeskClient({
+      apiToken: "test-token",
+      axiosInstance: axios.create({
+        adapter: adapter((config) => {
+          calls.push(config.url ?? "");
+          const preflight = preflightResponse(config, {
+            source: sourceInvoice(source),
+            lastDunning: null
+          });
+          if (preflight !== undefined) return preflight;
+          throw new Error(`Unexpected request ${config.method} ${config.url}`);
+        })
+      })
+    });
+    const { data } = await client.reminders.checkEligibility(42, {
+      asOf: new Date("2026-07-31T12:00:00Z")
+    });
+    expect(data).toMatchObject({ eligible: true, outstanding: expected });
+    expect(calls).toEqual(["/Invoice/42", "/Invoice/42/getLastDunning"]);
+  });
+  it.each([
+    ["a partially paid invoice without paidAmount", { status: "750", paidAmount: null }],
+    ["an invoice without sumGross", { sumGross: undefined }]
+  ])("reports an unknown balance for %s and creates nothing", async (_label, source) => {
+    const calls: string[] = [];
+    const client = createSevdeskClient({
+      apiToken: "test-token",
+      axiosInstance: axios.create({
+        adapter: adapter((config) => {
+          calls.push(config.url ?? "");
+          const preflight = preflightResponse(config, {
+            source: sourceInvoice(source),
+            lastDunning: null
+          });
+          if (preflight !== undefined) return preflight;
+          throw new Error(`A write must not be attempted: ${config.method} ${config.url}`);
+        })
+      })
+    });
+    const asOf = new Date("2026-07-31T12:00:00Z");
+    const { data } = await client.reminders.checkEligibility(42, { asOf });
+    expect(data).toMatchObject({ eligible: false, reason: "UNDETERMINABLE_BALANCE" });
+    expect(data).not.toHaveProperty("outstanding");
+    await expect(client.reminders.create({ invoiceId: 42, asOf })).rejects.toMatchObject({
+      reason: "UNDETERMINABLE_BALANCE"
+    });
+    expect(calls).toHaveLength(4);
+  });
   it("does not create a reminder when the read-only eligibility check rejects it", async () => {
     const calls: string[] = [];
     const instance = axios.create({
       adapter: adapter((config) => {
         calls.push(config.url ?? "");
         const preflight = preflightResponse(config, {
-          outstanding: 0,
+          source: sourceInvoice({ paidAmount: 119 }),
           lastDunning: null
         });
         if (preflight !== undefined) return preflight;
@@ -353,7 +396,6 @@ describe("reminder workflows", () => {
     expect((error as SevdeskReminderEligibilityError).reason).toBe("NO_OUTSTANDING_BALANCE");
     expect(calls).toEqual([
       "/Invoice/42",
-      "/Invoice/Factory/getOpenInvoiceReminderDebit",
       "/Invoice/42/getLastDunning"
     ]);
   });
@@ -387,7 +429,6 @@ describe("reminder workflows", () => {
     });
     expect(calls).toEqual([
       "/Invoice/42",
-      "/Invoice/Factory/getOpenInvoiceReminderDebit",
       "/Invoice/42/getLastDunning"
     ]);
   });

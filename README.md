@@ -25,6 +25,9 @@ Live checks against a tenant with bookkeeping system 2.0 found these errors. Upd
 - **Reports.** `reports.vouchers` failed without a `view`. All three document reports now use `"all"` by default.
 - **DATEV.** `exports.datevCsv` and `exports.datevXml` now use POST, because sevdesk rejects the documented GET. `exports.progress` accepts fractional values. `exports.downloadHash` returns `{ progressHash }` and `exports.jobDownloadInfo` returns a single object, as sevdesk sends them.
 - **New.** `vouchers.downloadDocument(id)`, `documents.download(id)`, `exports.getConfig(sevClientId)` and the tax rules 15, 16 and 22. Vouchers also accept rule 21. See [tax rules for vouchers](#tax-rules-for-vouchers).
+- **Credit notes.** The categories `PROVISION` (the default), `ROYALTY_ASSIGNED` and `ROYALTY_UNASSIGNED` now take expense tax rules. Sales rules never worked for them in bookkeeping system 2.0. See [tax rules for credit notes](#tax-rules-for-credit-notes).
+- **Reminders.** `reminders.checkEligibility` and `reminders.create` reported `NO_OUTSTANDING_BALANCE` for unpaid invoices, because sevdesk's reminder debit endpoint returns 0. The balance now comes from `sumGross` and `paidAmount` of the invoice. If `paidAmount` is missing on a partially paid invoice, the reason is `UNDETERMINABLE_BALANCE`.
+- **Parts and custom fields.** `parts.getStock` accepts the stock as text. `contacts.customFields.settings.create` accepts the single object sevdesk returns. Before, it failed although the field had been created.
 - **Stricter checks.** Exports and reports reject invalid dates, reversed ranges and responses without a file. Before, they returned an empty result.
 
 ## Quick start
@@ -262,6 +265,17 @@ The SDK checks only the direction and the rate. Which rule an account allows dep
 - **Rule 10** (`NON_DEDUCTIBLE_EXPENSE`) is rejected with 422 in a tenant with regular taxation.
 - **Rules 8, 12, 13 and 14** allow only 0 %. For rule 8 the OpenAPI also documents 7 % and 19 %, but sevdesk rejects both with 422. The SDK does not block these rates.
 
+## Tax rules for credit notes
+
+In bookkeeping system 2.0, `bookingCategory` decides which tax rules sevdesk accepts. The SDK checks this before it sends the credit note.
+
+| `bookingCategory` | Tax rules | Pass as `tax` |
+| --- | --- | --- |
+| `PROVISION` (default), `ROYALTY_ASSIGNED`, `ROYALTY_UNASSIGNED` | 9 with 0, 7 or 19 %. 10, 12, 13 and 14 with 0 % | `taxes.manual.expense` with `CreditNoteExpenseTaxRule`, or a resolved `taxes.expense` preset |
+| `UNDERACHIEVEMENT` with `refSrcInvoice` | The sales rule of the corrected invoice | `taxes.manual.sales`, or a resolved `taxes.revenue` preset |
+
+Set `deliveryDate` as well. sevdesk rejects a credit note without it with 422 and `Must set deliveryDate`.
+
 ## Writes
 
 Creating, sending, booking, deleting, and similar calls change sevdesk. Draft changes check the requested ID and document status. `creditNotes.sendByPrinting(id, { confirm: true })` changes the send state and returns a PDF. Use `creditNotes.getPdf(id)` to download a copy without marking it as sent. Use a disposable tenant for experiments.
@@ -269,6 +283,9 @@ Creating, sending, booking, deleting, and similar calls change sevdesk. Draft ch
 After `create`, `result.data.positions` is also empty when sevdesk returns no usable position list. The document was still saved, so check `result.objects` instead of creating it again.
 
 Invoice finalization and contact create are multi-request workflows, not transactions.
+
+- **Marking as sent locks the document.** `invoices.markAsSent` and `creditNotes.markAsSent` also enshrine it. After that, `resetToDraft` fails with 422 and `Already enshrined by object`, so the SDK can no longer edit or delete the document. `book` and `resetToOpen` still work on enshrined invoices and vouchers.
+- **Order totals.** `orderPositions.update` changes the position but not the totals of the order. sevdesk recalculates them only with the next `orders.update`.
 
 ## Examples
 

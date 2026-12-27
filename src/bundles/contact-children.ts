@@ -3,6 +3,7 @@ import type { SemanticCode } from "../domain/models.js";
 import {
   normalizeNamed,
   requireCollection,
+  requireObject,
   requireSingle,
   requireValue,
   semanticCode
@@ -703,7 +704,7 @@ export class ContactCustomFieldsModule {
         workflowWriteOptions(requestOptions)
       )
     );
-    return mapResultData(result, requireValue(result.data, "contact custom field"));
+    return mapResultData(result, requireObject(result.data, "contact custom field"));
   }
   public async update(
     contactId: SevdeskIdInput,
@@ -745,7 +746,7 @@ export class ContactCustomFieldsModule {
       );
       return context.result({
         before,
-        customField: requireValue(result.data, "updated contact custom field")
+        customField: requireObject(result.data, "updated contact custom field")
       });
     } catch (error) {
       throw context.error(error, { partial: { before } });

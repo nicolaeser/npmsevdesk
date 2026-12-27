@@ -7,6 +7,7 @@ import type { SevdeskResult } from "../types/result.js";
 import type { StaticCountryLookupResult } from "../lookup/types.js";
 import type {
   BookkeepingSystem,
+  CreditNoteExpenseTaxRule,
   EuConsumerTaxation,
   ExpenseTaxRule,
   SalesTaxRule,
@@ -115,6 +116,17 @@ export type ManualVoucherRevenueTaxConfiguration<
   TConfiguration extends VoucherRevenueTaxConfiguration = VoucherRevenueTaxConfiguration
 > = TConfiguration & ManualTaxConfigurationMarker;
 
+export type CreditNoteExpenseTaxRuleValue =
+  (typeof CreditNoteExpenseTaxRule)[keyof typeof CreditNoteExpenseTaxRule];
+
+export type CreditNoteExpenseTaxRuleInput =
+  EnumInput<typeof CreditNoteExpenseTaxRule> | RawEnumCode<"TaxRule", number>;
+
+export type ManualCreditNoteExpenseTaxConfiguration = ManualExpenseTaxConfiguration<
+  | LegacyTaxConfiguration
+  | (ModernExpenseTaxConfiguration & { readonly taxRule: CreditNoteExpenseTaxRuleInput })
+>;
+
 export interface TaxDestinationCountry {
   readonly code: string;
   readonly id: SevdeskReference<"StaticCountry">["id"];
@@ -182,6 +194,10 @@ export type ResolvedVoucherRevenueTaxPlan = ResolvedTaxPlan<
   "revenue",
   Extract<VoucherRevenueTaxRuleValue, SalesTaxRuleValue>
 >;
+export type ResolvedCreditNoteExpenseTaxPlan = ResolvedTaxPlan<
+  "expense",
+  CreditNoteExpenseTaxRuleValue
+>;
 export type ResolvedTaxPlanFor<
   TDirection extends "revenue" | "expense",
   TVersion extends BookkeepingSystemValue,
@@ -194,6 +210,8 @@ export type ResolvedTaxPlanFor<
 >;
 export type SalesDocumentTaxInput = ManualSalesTaxConfiguration | ResolvedSalesTaxPlan;
 export type ExpenseDocumentTaxInput = ManualExpenseTaxConfiguration | ResolvedExpenseTaxPlan;
+export type CreditNoteExpenseTaxInput =
+  ManualCreditNoteExpenseTaxConfiguration | ResolvedCreditNoteExpenseTaxPlan;
 export type VoucherRevenueTaxInput =
   ManualVoucherRevenueTaxConfiguration | ResolvedVoucherRevenueTaxPlan;
 

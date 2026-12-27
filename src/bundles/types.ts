@@ -30,12 +30,15 @@ import type { RequestFor, ResponseJsonFor, ResultFor } from "../types/operation.
 import type { SevdeskIdInput, SevdeskObjectName, SevdeskReference } from "../types/references.js";
 import type { PrimaryData } from "../types/result.js";
 import type {
+  CreditNoteExpenseTaxInput,
   ExpenseDocumentTaxInput,
   ExpenseTaxConfiguration,
   KnownLegacyNonCustomTaxTypeInput,
+  ManualCreditNoteExpenseTaxConfiguration,
   ManualExpenseTaxConfiguration,
   ManualSalesTaxConfiguration,
   ManualVoucherRevenueTaxConfiguration,
+  ResolvedCreditNoteExpenseTaxPlan,
   ResolvedExpenseTaxPlan,
   ResolvedSalesTaxPlan,
   ResolvedVoucherRevenueTaxPlan,
@@ -603,17 +606,27 @@ type CreditNoteCreateBase = Omit<
   readonly status?: CreditNoteStatusInput;
 };
 
-type CreditNoteBookingCategory20Input = Exclude<
-  CreditNoteBookingCategoryInput,
-  "ACCOUNTING_TYPE" | "accounting_type" | "accounting-type" | "accounting type"
->;
+type CreditNoteAccountingTypeInput =
+  | typeof import("../enums/domain-enums.js").CreditNoteBookingCategory.ACCOUNTING_TYPE
+  | "accounting_type"
+  | "accounting-type"
+  | "accounting type";
 
 type CreditNoteUnderachievementInput =
   | typeof import("../enums/domain-enums.js").CreditNoteBookingCategory.UNDERACHIEVEMENT
   | "underachievement";
 
-type CreditNoteRegularSource<TBookingCategory> = {
-  readonly bookingCategory?: Exclude<TBookingCategory, CreditNoteUnderachievementInput>;
+type CreditNoteExpenseSource = {
+  readonly bookingCategory?: Exclude<
+    CreditNoteBookingCategoryInput,
+    CreditNoteUnderachievementInput | CreditNoteAccountingTypeInput
+  >;
+  readonly refSrcInvoice?: never;
+  readonly refSrcVoucher?: never;
+};
+
+type CreditNoteAccountingTypeSource = {
+  readonly bookingCategory: CreditNoteAccountingTypeInput;
   readonly refSrcInvoice?: never;
   readonly refSrcVoucher?: never;
 };
@@ -634,15 +647,17 @@ type CreditNoteLegacyUnderachievementSource =
 
 export type CreditNoteCreateInput =
   | (CreditNoteCreateBase &
-      (
-        | CreditNoteRegularSource<CreditNoteBookingCategory20Input>
-        | CreditNoteInvoiceUnderachievementSource
-      ) & {
+      CreditNoteInvoiceUnderachievementSource & {
         readonly tax: Extract<SalesDocumentTaxInput, { readonly bookkeepingSystem: "2.0" }>;
       })
   | (CreditNoteCreateBase &
+      CreditNoteExpenseSource & {
+        readonly tax: CreditNoteExpenseTaxInput;
+      })
+  | (CreditNoteCreateBase &
       (
-        | CreditNoteRegularSource<CreditNoteBookingCategoryInput>
+        | CreditNoteExpenseSource
+        | CreditNoteAccountingTypeSource
         | CreditNoteLegacyUnderachievementSource
       ) & {
         readonly tax: Extract<SalesDocumentTaxInput, { readonly bookkeepingSystem: "1.0" }>;
@@ -676,21 +691,39 @@ type CreditNoteFactoryBase = {
   readonly forCashRegister?: boolean;
 };
 
-type CreditNoteFactoryDocument<TTax> = DistributiveOmit<CreditNoteCreateInput, "status" | "tax"> & {
-  readonly tax: TTax;
-  readonly status?: typeof CreditNoteStatus.DRAFT | "DRAFT" | "draft";
-};
+type CreditNoteFactoryEntry<TSource, TManualTax, TTaxPlan> =
+  | {
+      readonly creditNote: CreditNoteFactoryDocument<TSource, TManualTax>;
+      readonly positions: NonEmptyReadonlyArray<CreditNotePositionInput>;
+    }
+  | {
+      readonly creditNote: CreditNoteFactoryDocument<TSource, TTaxPlan>;
+      readonly positions: NonEmptyReadonlyArray<CreditNotePositionWithInheritedTaxInput>;
+    };
+
+type CreditNoteFactoryDocument<TSource, TTax> = Omit<CreditNoteCreateBase, "status"> &
+  TSource & {
+    readonly tax: TTax;
+    readonly status?: typeof CreditNoteStatus.DRAFT | "DRAFT" | "draft";
+  };
 
 export type CreditNoteFactoryInput = CreditNoteFactoryBase &
   (
-    | {
-        readonly creditNote: CreditNoteFactoryDocument<ManualSalesTaxConfiguration>;
-        readonly positions: NonEmptyReadonlyArray<CreditNotePositionInput>;
-      }
-    | {
-        readonly creditNote: CreditNoteFactoryDocument<ResolvedSalesTaxPlan>;
-        readonly positions: NonEmptyReadonlyArray<CreditNotePositionWithInheritedTaxInput>;
-      }
+    | CreditNoteFactoryEntry<
+        CreditNoteLegacyUnderachievementSource | CreditNoteAccountingTypeSource,
+        ManualSalesTaxConfiguration,
+        ResolvedSalesTaxPlan
+      >
+    | CreditNoteFactoryEntry<
+        CreditNoteExpenseSource,
+        ManualCreditNoteExpenseTaxConfiguration,
+        ResolvedCreditNoteExpenseTaxPlan
+      >
+    | CreditNoteFactoryEntry<
+        CreditNoteExpenseSource,
+        Extract<ManualSalesTaxConfiguration, { readonly bookkeepingSystem: "1.0" }>,
+        Extract<ResolvedSalesTaxPlan, { readonly bookkeepingSystem: "1.0" }>
+      >
   );
 
 interface EmailDeliveryBase {

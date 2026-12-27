@@ -2,6 +2,7 @@ export * from "./enums/index.js";
 export { LayoutLanguage, LayoutPayPalMode } from "./bundles/layout.js";
 export {
   BookkeepingSystem,
+  CreditNoteExpenseTaxRule,
   EuConsumerTaxation,
   ExpenseTaxRule,
   GuidanceTaxRate,
@@ -17,6 +18,8 @@ export { GermanVat, SevdeskVatRateType } from "./taxes/rates/index.js";
 export { SaleProduct, SaleTemplate } from "./taxes/sale/index.js";
 export type {
   BookkeepingSystemValue,
+  CreditNoteExpenseTaxRuleInput,
+  CreditNoteExpenseTaxRuleValue,
   EuConsumerTaxationValue,
   ExpenseTaxRuleInput,
   ExpenseTaxRuleValue,

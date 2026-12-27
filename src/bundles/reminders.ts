@@ -1,6 +1,11 @@
 import type { SevdeskClient } from "../client/sevdesk-client.js";
 import type { SevdeskInvoice } from "../domain/models.js";
-import { normalizeInvoice, requireSingle, requireValue } from "../domain/normalizers.js";
+import {
+  decimalAmount,
+  normalizeInvoice,
+  requireSingle,
+  requireValue
+} from "../domain/normalizers.js";
 import type { DomainResult } from "../domain/results.js";
 import type { ReminderEligibilityFailureReasonValue as ReminderEligibilityFailureReason } from "../enums/domain-enums.js";
 import type { SevdeskId, SevdeskIdInput } from "../types/references.js";
@@ -18,8 +23,7 @@ import type {
 } from "./types.js";
 import { workflowWriteOptions, type WorkflowContext } from "./workflow.js";
 
-export type ReminderEligibilityOperationId =
-  "getInvoiceById" | "getOpenInvoiceReminderDebit" | "getLastDunning";
+export type ReminderEligibilityOperationId = "getInvoiceById" | "getLastDunning";
 
 export type ReminderWorkflowOperationId =
   | ReminderEligibilityOperationId
@@ -306,29 +310,24 @@ export class RemindersBundle {
         }
       );
     }
-    const reference = buildEntityReference("Invoice", normalizedInvoiceId);
-    const debitResult = await context.step(
-      "load open reminder debit",
-      "getOpenInvoiceReminderDebit",
-      () =>
-        this.client.raw.invoice.getOpenInvoiceReminderDebit(
-          asRequest<"getOpenInvoiceReminderDebit">(
-            {
-              query: { invoice: reference }
-            },
-            requestOptions
-          )
-        )
-    );
-    const outstanding = requireFiniteAmount(
-      requireValue(debitResult.data, "open invoice reminder debit")
-    );
     const lastReminderResult = await context.step("load last reminder", "getLastDunning", () =>
       this.getLastForInvoice(normalizedInvoiceId, requestOptions)
     );
     const lastReminder = lastReminderResult.data;
+    const outstanding = outstandingBalance(invoice);
+    if (outstanding === undefined) {
+      return reminderIneligibility(
+        "The outstanding balance cannot be determined from sumGross and paidAmount.",
+        {
+          reason: "UNDETERMINABLE_BALANCE",
+          invoice,
+          ...(lastReminder === undefined ? {} : { lastReminder }),
+          checkedAt
+        }
+      );
+    }
     if (outstanding <= 0) {
-      return reminderIneligibility("The invoice has no positive outstanding reminder balance.", {
+      return reminderIneligibility("The invoice has no positive outstanding balance.", {
         reason: "NO_OUTSTANDING_BALANCE",
         invoice,
         ...(lastReminder === undefined ? {} : { lastReminder }),
@@ -432,14 +431,13 @@ function refineReminderWorkflow<const TInput extends ReminderCreateInput>(
   return result as ReminderCreateWorkflowResult<TInput>;
 }
 
-function requireFiniteAmount(value: number): number {
-  if (typeof value !== "number" || !Number.isFinite(value)) {
-    throw new SevdeskResponseValidationError(
-      "sevdesk returned a non-finite open invoice reminder debit.",
-      { value }
-    );
-  }
-  return value;
+function outstandingBalance(invoice: SevdeskInvoice): number | undefined {
+  const { sumGross, paidAmount } = invoice;
+  if (sumGross == null) return undefined;
+  if (paidAmount == null && invoice.status === "PARTIALLY_PAID") return undefined;
+  const gross = decimalAmount(sumGross, "invoice.sumGross");
+  const paid = decimalAmount(paidAmount ?? 0, "invoice.paidAmount");
+  return Math.round((gross - paid) * 100) / 100;
 }
 
 function reminderIneligibility(

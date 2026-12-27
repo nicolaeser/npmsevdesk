@@ -613,7 +613,7 @@ describe("nested Factory response IDs", () => {
         contact: refs.contact(1),
         contactPerson: refs.sevUser(2),
         currency: "EUR",
-        tax: taxes.manual.sales({ bookkeepingSystem: "2.0", taxRule: 1 })
+        tax: taxes.manual.expense({ bookkeepingSystem: "2.0", taxRule: 9 })
       },
       positions: [{ quantity: 1, price: 10, taxRate: 19, unity: refs.unity(1) }],
       delivery: { channel: "mark-sent" },
@@ -693,7 +693,11 @@ describe("Factory position lists after a successful save", () => {
       list: "creditNotePos",
       create: (client: SevdeskClient) =>
         client.creditNotes.create({
-          creditNote: { ...common, creditNoteDate: invoiceDate },
+          creditNote: {
+            ...common,
+            creditNoteDate: invoiceDate,
+            tax: taxes.manual.expense({ bookkeepingSystem: "2.0", taxRule: 9 })
+          },
           positions
         })
     }
