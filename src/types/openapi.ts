@@ -6657,7 +6657,7 @@ export interface operations {
         content: {
           "application/json": {
             objects: components["schemas"]["Model_OrderPosResponse"][];
-            total?: number;
+            total?: number | null;
           };
         };
       };
@@ -6689,7 +6689,7 @@ export interface operations {
         content: {
           "application/json": {
             objects: components["schemas"]["Model_Discount"][];
-            total?: number;
+            total?: number | null;
           };
         };
       };
@@ -6723,7 +6723,7 @@ export interface operations {
         content: {
           "application/json": {
             objects: components["schemas"]["Model_OrderPosResponse"][];
-            total?: number;
+            total?: number | null;
           };
         };
       };

@@ -35,11 +35,19 @@ async function positionContracts(): Promise<void> {
   const list: OrderPositionListResult = await client.orders.listPositions("5", {
     embed: ["order", "part", "unity"]
   });
-  expectTypeOf(list.json.total).toEqualTypeOf<number | undefined>();
+  expectTypeOf(list.json.total).toEqualTypeOf<number | null | undefined>();
+  expectTypeOf(list.raw.data.total).toEqualTypeOf<number | null | undefined>();
+  expectTypeOf(list.pagination.total).toEqualTypeOf<number | undefined>();
+  const filtered = await client.orderPositions.list({ countAll: true });
+  expectTypeOf(filtered.json.total).toEqualTypeOf<number | undefined>();
   const discounts: OrderDiscountListResult = await client.orders.listDiscounts(5, { embed: ["object"] });
   const related: OrderRelatedObjectListResult = await client.orders.listRelatedObjects(5, {
     includeItself: false, sortByType: true
   });
+  expectTypeOf(discounts.json.total).toEqualTypeOf<number | null | undefined>();
+  expectTypeOf(discounts.pagination.total).toEqualTypeOf<number | undefined>();
+  expectTypeOf(related.json.total).toEqualTypeOf<number | null | undefined>();
+  expectTypeOf(related.pagination.total).toEqualTypeOf<number | undefined>();
   const credits: CreditNotePositionListResult = await client.creditNotes.listPositions(6, {
     embed: ["creditNote", rawEmbed("part.category")]
   });

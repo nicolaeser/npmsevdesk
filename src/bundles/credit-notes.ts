@@ -556,21 +556,19 @@ export class CreditNotesBundle {
     options: DocumentPdfOptions = {},
     requestOptions?: CuratedRequestOptions
   ): Promise<CreditNotePdfResult> {
-    const download = options.download ?? true;
     const markAsDownloaded = options.markAsDownloaded ?? false;
     const result = await this.client.raw.creditNote.creditNoteGetPdf(
       asRequest<"creditNoteGetPdf">(
         {
           path: { creditNoteId: numericId(creditNoteId, "credit note") },
           query: {
-            download,
             preventSendBy: !markAsDownloaded
           }
         },
         markAsDownloaded ? workflowWriteOptions(requestOptions) : requestOptions
       )
     );
-    return mapPdfResult(result, "creditNoteGetPdf", download);
+    return mapPdfResult(result, "creditNoteGetPdf", options.download ?? true);
   }
   public async resetToDraft(
     creditNoteId: SevdeskIdInput,

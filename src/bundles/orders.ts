@@ -420,20 +420,18 @@ export class OrdersBundle {
         "sevdesk can commit an order while creating its PDF; pass { confirmCommit: true }."
       );
     }
-    const download = options.download ?? true;
     const result = await this.client.raw.order.orderGetPdf(
       asRequest<"orderGetPdf">(
         {
           path: { orderId: numericId(orderId, "order") },
           query: {
-            download,
             preventSendBy: !(options.markAsDownloaded ?? false)
           }
         },
         workflowWriteOptions(requestOptions)
       )
     );
-    return mapPdfResult(result, "orderGetPdf", download);
+    return mapPdfResult(result, "orderGetPdf", options.download ?? true);
   }
   private async deliver(
     context: WorkflowContext<"orders.createAndDeliver", OrderWorkflowOperationId>,

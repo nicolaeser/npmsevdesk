@@ -2,7 +2,7 @@ import axios from "axios";
 import { describe, expect, it } from "vitest";
 import { createSevdeskClient } from "../src/client/sevdesk-client.js";
 import { SevdeskConfigurationError } from "../src/utils/errors.js";
-import { adapter, jsonResponse, requestJson } from "./helpers.js";
+import { adapter, jsonResponse, pdfResponse, requestJson } from "./helpers.js";
 
 describe("layout and parts curated helpers", () => {
   it("lists templates and applies invoice layout keys in order", async () => {
@@ -110,13 +110,21 @@ describe("layout and parts curated helpers", () => {
       axiosInstance: axios.create({
         adapter: adapter((config) => {
           expect(String(config.url)).toContain("/CreditNote/5/getPdf");
-          return jsonResponse(config, {
-            objects: { filename: "GS-1.pdf", mimetype: "application/pdf", content: "AAA" }
+          return pdfResponse(config, {
+            filename: "GS-1.pdf",
+            mimetype: "application/pdf",
+            base64Encoded: true,
+            content: "JVBERi0="
           });
         })
       })
     });
     const pdf = await client.creditNotes.getPdf(5);
-    expect(pdf.data).toMatchObject({ filename: "GS-1.pdf" });
+    expect(pdf.data).toEqual({
+      filename: "GS-1.pdf",
+      mimeType: "application/pdf",
+      base64Encoded: true,
+      content: "JVBERi0="
+    });
   });
 });

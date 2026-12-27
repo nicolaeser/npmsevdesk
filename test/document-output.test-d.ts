@@ -1,11 +1,15 @@
 import { expectTypeOf } from "vitest";
 import { expectRejectedCall } from "./type-assertions.js";
-import type { SevdeskClient } from "../src/index.js";
+import type { DocumentPdfOptions, SevdeskClient } from "../src/index.js";
 
 declare const client: SevdeskClient;
 
 expectRejectedCall(client.orders.getPdf, 1);
 void client.orders.getPdf(1, { confirmCommit: true });
+void client.orders.getPdf(1, { confirmCommit: true, download: true });
+void client.invoices.getPdf(1, { download: true });
+void client.creditNotes.getPdf(1, { download: false });
+expectTypeOf<DocumentPdfOptions["download"]>().toEqualTypeOf<boolean | undefined>();
 
 expectRejectedCall(client.invoices.resetToOpen, 1);
 void client.invoices.resetToOpen(1, { confirmUnlinkTransactions: true });

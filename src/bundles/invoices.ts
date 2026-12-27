@@ -744,21 +744,19 @@ export class InvoicesBundle {
     options: DocumentPdfOptions = {},
     requestOptions?: CuratedRequestOptions
   ): Promise<InvoicePdfResult> {
-    const download = options.download ?? true;
     const markAsDownloaded = options.markAsDownloaded ?? false;
     const result = await this.client.raw.invoice.invoiceGetPdf(
       asRequest<"invoiceGetPdf">(
         {
           path: { invoiceId: numericId(invoiceId, "invoice") },
           query: {
-            download,
             preventSendBy: !markAsDownloaded
           }
         },
         markAsDownloaded ? workflowWriteOptions(requestOptions) : requestOptions
       )
     );
-    return mapPdfResult(result, "invoiceGetPdf", download);
+    return mapPdfResult(result, "invoiceGetPdf", options.download ?? true);
   }
   public async render(
     invoiceId: SevdeskIdInput,

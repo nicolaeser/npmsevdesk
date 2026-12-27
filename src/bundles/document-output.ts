@@ -98,7 +98,7 @@ export function mapPdfResult<TOperationId extends PdfOperationId>(
   const envelope = normalizeFileEnvelope(result.data);
   if (requireContent && (typeof envelope.content !== "string" || envelope.content.length === 0)) {
     throw new SevdeskResponseValidationError(
-      `sevdesk returned no PDF content for ${operationId} although download was requested.`,
+      `sevdesk returned no PDF content for ${operationId}.`,
       { value: result.data }
     );
   }

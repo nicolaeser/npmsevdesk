@@ -3,6 +3,7 @@ import {
   LayoutPayPalMode,
   PartStatus,
   createSevdeskClient,
+  fileEnvelopeBytes,
   refs
 } from "npmsevdesk";
 
@@ -36,7 +37,10 @@ try {
     client.invoices.getXml(invoiceId)
   ]);
   console.log(part.data.status, part.data.statusCode, stock.data);
-  console.log(pdf.data.filename, pdf.data.mimeType, pdf.data.content?.length);
+
+  // A draft's file name can be just ".pdf", so choose a name before saving.
+  const filename = pdf.data.filename === ".pdf" ? `invoice-${invoiceId}.pdf` : pdf.data.filename;
+  console.log(filename, pdf.data.mimeType, fileEnvelopeBytes(pdf.data).length);
   console.log(xml.data);
 
   // Layout changes and rendering both write to the invoice.
@@ -60,7 +64,6 @@ try {
   if (process.env.SEVDESK_ALLOW_ORDER_COMMIT === "true") {
     const orderPdf = await client.orders.getPdf(orderId, {
       confirmCommit: true,
-      download: true,
       markAsDownloaded: false
     });
     console.log(orderPdf.data.filename);

@@ -1,63 +1,118 @@
-import axios from "axios";
+import axios, { type InternalAxiosRequestConfig } from "axios";
 import { describe, expect, it } from "vitest";
-import { createSevdeskClient } from "../src/client/sevdesk-client.js";
+import type { DocumentPdfOptions } from "../src/bundles/index.js";
+import { createSevdeskClient, type SevdeskClient } from "../src/client/sevdesk-client.js";
 import { SevdeskConfigurationError, SevdeskResponseValidationError } from "../src/utils/errors.js";
-import { adapter, jsonResponse, requestJson, responseError } from "./helpers.js";
+import { fileEnvelopeBytes } from "../src/utils/files.js";
+import { adapter, jsonResponse, pdfResponse, requestJson, responseError } from "./helpers.js";
+
+const pdfEnvelope = {
+  filename: "DOC-1.pdf",
+  mimetype: "application/pdf",
+  base64Encoded: true,
+  content: "JVBERi0="
+};
+
+function pdfFixture(envelope: Readonly<Record<string, unknown>> = pdfEnvelope) {
+  const calls: InternalAxiosRequestConfig[] = [];
+  const client = createSevdeskClient({
+    apiToken: "test-token",
+    axiosInstance: axios.create({
+      adapter: adapter((config) => {
+        calls.push(config);
+        return pdfResponse(config, envelope);
+      })
+    })
+  });
+  const requests = () =>
+    calls.map((call) => {
+      const url = new URL(axios.getUri(call));
+      return `${call.method} ${url.pathname.replace("/api/v1", "")}${url.search}`;
+    });
+  return { client, requests };
+}
+
+describe.each([
+  {
+    path: "/Invoice/7/getPdf",
+    getPdf: (client: SevdeskClient, options?: DocumentPdfOptions) =>
+      client.invoices.getPdf(7, options),
+    getRawPdf: (client: SevdeskClient, download: boolean) =>
+      client.raw.invoice.invoiceGetPdf({
+        path: { invoiceId: 7 }, query: { download, preventSendBy: true }
+      })
+  },
+  {
+    path: "/CreditNote/7/getPdf",
+    getPdf: (client: SevdeskClient, options?: DocumentPdfOptions) =>
+      client.creditNotes.getPdf(7, options),
+    getRawPdf: (client: SevdeskClient, download: boolean) =>
+      client.raw.creditNote.creditNoteGetPdf({
+        path: { creditNoteId: 7 }, query: { download, preventSendBy: true }
+      })
+  },
+  {
+    path: "/Order/7/getPdf",
+    getPdf: (client: SevdeskClient, options?: DocumentPdfOptions) =>
+      client.orders.getPdf(7, { ...options, confirmCommit: true }),
+    getRawPdf: (client: SevdeskClient, download: boolean) =>
+      client.raw.order.orderGetPdf({
+        path: { orderId: 7 }, query: { download, preventSendBy: true }
+      })
+  }
+])("PDF output from $path", ({ path, getPdf, getRawPdf }) => {
+  it.each([undefined, { download: true }, { download: false }])(
+    "returns the file envelope without sending download for %j",
+    async (options) => {
+      const { client, requests } = pdfFixture();
+      const pdf = await getPdf(client, options);
+      expect(requests()).toEqual([`get ${path}?preventSendBy=true`]);
+      expect(pdf.data).toEqual({
+        filename: "DOC-1.pdf",
+        mimeType: "application/pdf",
+        base64Encoded: true,
+        content: "JVBERi0="
+      });
+      expect(Buffer.from(fileEnvelopeBytes(pdf.data)).toString()).toBe("%PDF-");
+      expect(pdf.objects).toEqual(pdfEnvelope);
+      expect(pdf.json).toEqual({ objects: pdfEnvelope });
+      expect(pdf.raw.data).toEqual({ objects: pdfEnvelope });
+    }
+  );
+  it("changes the send state only when markAsDownloaded is set", async () => {
+    const { client, requests } = pdfFixture();
+    await getPdf(client, { markAsDownloaded: false });
+    await getPdf(client, { markAsDownloaded: true, download: true });
+    expect(requests()).toEqual([
+      `get ${path}?preventSendBy=true`,
+      `get ${path}?preventSendBy=false`
+    ]);
+  });
+  it("keeps the bare extension sevdesk uses as a draft filename", async () => {
+    const { client } = pdfFixture({ ...pdfEnvelope, filename: ".pdf" });
+    expect((await getPdf(client)).data.filename).toBe(".pdf");
+  });
+  it("requires content unless download is false", async () => {
+    const { client } = pdfFixture({ filename: "DOC-1.pdf" });
+    await expect(getPdf(client)).rejects.toBeInstanceOf(SevdeskResponseValidationError);
+    await expect(getPdf(client, { download: true })).rejects.toBeInstanceOf(
+      SevdeskResponseValidationError
+    );
+    expect((await getPdf(client, { download: false })).data).toEqual({
+      filename: "DOC-1.pdf",
+      base64Encoded: false
+    });
+  });
+  it.each([true, false])("leaves download=%j to raw callers", async (download) => {
+    const { client, requests } = pdfFixture();
+    const result = await getRawPdf(client, download);
+    expect(requests()).toEqual([`get ${path}?download=${download}&preventSendBy=true`]);
+    expect(result.raw.headers["content-type"]).toBe("application/pdf; charset=UTF-8");
+    expect(result.data).toMatch(/^%PDF-/);
+  });
+});
 
 describe("curated document output", () => {
-  it("normalizes PDF envelopes and sends documented query parameters", async () => {
-    const calls: Array<{ readonly url?: string; readonly params?: unknown }> = [];
-    const client = createSevdeskClient({
-      apiToken: "test-token",
-      axiosInstance: axios.create({
-        adapter: adapter((config) => {
-          calls.push({
-            ...(config.url === undefined ? {} : { url: config.url }),
-            ...(config.params === undefined ? {} : { params: config.params })
-          });
-          return jsonResponse(config, {
-            objects: {
-              base64encoded: true,
-              content: "UERG",
-              filename: "RE-1.pdf",
-              mimetype: "application/pdf"
-            }
-          });
-        })
-      })
-    });
-    const invoice = await client.invoices.getPdf(1);
-    expect(invoice.data).toEqual({
-      base64Encoded: true,
-      content: "UERG",
-      filename: "RE-1.pdf",
-      mimeType: "application/pdf"
-    });
-    expect(invoice.objects).toMatchObject({ base64encoded: true, content: "UERG" });
-    expect(calls[0]).toMatchObject({
-      url: "/Invoice/1/getPdf",
-      params: { download: true, preventSendBy: true }
-    });
-    await client.creditNotes.getPdf(2, { markAsDownloaded: true });
-    expect(calls[1]).toMatchObject({
-      url: "/CreditNote/2/getPdf",
-      params: { download: true, preventSendBy: false }
-    });
-    await client.orders.getPdf(3, { confirmCommit: true, download: false });
-    expect(calls[2]).toMatchObject({
-      url: "/Order/3/getPdf",
-      params: { download: false, preventSendBy: true }
-    });
-  });
-  it("requires requested PDF content instead of hiding malformed responses", async () => {
-    const client = createSevdeskClient({
-      apiToken: "test-token",
-      axiosInstance: axios.create({
-        adapter: adapter((config) => jsonResponse(config, { objects: { filename: "RE-1.pdf" } }))
-      })
-    });
-    await expect(client.invoices.getPdf(1)).rejects.toBeInstanceOf(SevdeskResponseValidationError);
-  });
   it("returns the rendered invoice PDF and required XML", async () => {
     const calls: Array<{
       readonly url?: string;

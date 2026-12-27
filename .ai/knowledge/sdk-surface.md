@@ -24,8 +24,11 @@ Load this when adopting the package or choosing between curated, lookup, tax, an
   lists are tenant-wide even when they embed a contact. Changes to debtor and creditor
   numbers can affect DATEV exports. See `examples/16-contact-api.ts`.
 - `orders.listPositions`, `listDiscounts` and `listRelatedObjects` use the order ID.
-  With `includeItself`, related objects can include the order itself. `orderPositions`
-  manages individual positions and accepts an optional order filter on `list`.
+  With `includeItself`, related objects can include the order itself. All three can receive
+  `total: null` with `countAll`, like `invoices.listPositions`. `orders.listPositions` ignores
+  `limit` and `offset`, so `paginate` rejects its repeated rows. `orderPositions` manages
+  individual positions and accepts an optional order filter on `list`, which counts and pages
+  correctly. Use it to read all positions of an order.
   `creditNotes.listPositions` and `vouchers.listPositions` allow an optional parent ID.
   The curated credit note filter sends `creditNote[objectName]=CreditNote` to match the
   parent reference. The embed name stays `creditNote`. Raw queries preserve caller values.
@@ -91,7 +94,11 @@ Prefer `exports.datevCsv`. The catalog in `src/client/operations.ts` flags the r
 `data.pdf` with `data.kind: "pdf"`. Curated calls do not send `getAsPdf` and do not expose page
 images. Layout updates also omit `getAsPdf`. Raw render types still follow the checked-in OpenAPI
 oneOf; see [known limitations](known-limitations.md). `invoices.getPdf()` remains the separate
-download endpoint. `creditNotes.sendByPrinting` changes the send state and returns a PDF.
+download endpoint. The `getPdf()` methods for invoices, credit notes and orders must not send
+`download`: when it is present, even as `false`, sevdesk returns the bare PDF instead of the JSON
+envelope, and raw calls decode it as unusable text. The curated `download` option only decides
+whether missing content is an error. See `test/document-output.test.ts`.
+`creditNotes.sendByPrinting` changes the send state and returns a PDF.
 It sends `PRN` to `sendByWithRender`. The print code for `markAsSent` is `VPR`.
 Use `creditNotes.getPdf()` for a download without a send-state change.
 `invoices.isPartiallyPaid` returns `false` for both unpaid and fully paid invoices.

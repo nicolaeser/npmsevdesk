@@ -1,4 +1,4 @@
-import axios, { type InternalAxiosRequestConfig } from "axios";
+import axios, { AxiosHeaders, type InternalAxiosRequestConfig } from "axios";
 import { describe, expect, it } from "vitest";
 import {
   createSevdeskClient,
@@ -15,8 +15,11 @@ import {
   taxes,
   VoucherRecurringInterval,
   VoucherType,
-  type OrderPositionUpdateInput
+  type OrderPositionUpdateInput,
+  type SevdeskClient
 } from "../src/index.js";
+import { operationCatalog, type OperationId } from "../src/raw.js";
+import { createResult } from "../src/utils/result.js";
 import { adapter, jsonResponse, requestJson, responseError } from "./helpers.js";
 
 function fixture(
@@ -129,10 +132,115 @@ describe("invoice position pagination", () => {
       .rejects.toThrow(SevdeskResponseValidationError);
     await expect(client.raw.invoicePos.getInvoicePos({ query: { countAll: true } }))
       .rejects.toThrow(SevdeskResponseValidationError);
-    await expect(client.orders.listPositions(42, { countAll: true }))
+    await expect(client.orders.list({ countAll: true }))
+      .rejects.toThrow(SevdeskResponseValidationError);
+    await expect(client.orderPositions.list({ order: refs.order(5), countAll: true }))
       .rejects.toThrow(SevdeskResponseValidationError);
     await expect(client.request({ method: "GET", path: "/CustomCollection" }))
       .rejects.toThrow(SevdeskResponseValidationError);
+  });
+
+  it("limits null totals to the four measured sublists", () => {
+    const accepted = (Object.keys(operationCatalog) as OperationId[]).filter((operationId) => {
+      const config = { headers: new AxiosHeaders() };
+      try {
+        createResult(jsonResponse(config, { objects: [], total: null }), undefined, operationId);
+        return true;
+      } catch (error) {
+        expect(error).toBeInstanceOf(SevdeskResponseValidationError);
+        return false;
+      }
+    });
+    expect(accepted.sort()).toEqual([
+      "getDiscounts", "getInvoicePositionsById", "getOrderPositionsById", "getRelatedObjects"
+    ]);
+  });
+});
+
+describe("order sublist pagination", () => {
+  const rows = ["1", "2", "3"].map((id) => ({ id, objectName: "OrderPos", order }));
+  type Page = { limit?: number; offset?: number; countAll?: boolean };
+
+  describe.each([
+    {
+      path: "/Order/5/getPositions",
+      objects: rows,
+      pagination: { limit: 2, offset: 0, returned: 3, nextOffset: 3, hasMore: true },
+      raw: (client: SevdeskClient, query: Page) =>
+        client.raw.order.getOrderPositionsById({ path: { orderId: 5 }, query }),
+      list: (client: SevdeskClient, query: Page) => client.orders.listPositions(5, query)
+    },
+    {
+      path: "/Order/5/getDiscounts",
+      objects: [],
+      pagination: { limit: 2, offset: 0, returned: 0, hasMore: false },
+      raw: (client: SevdeskClient, query: Page) =>
+        client.raw.order.getDiscounts({ path: { orderId: 5 }, query }),
+      list: (client: SevdeskClient, query: Page) => client.orders.listDiscounts(5, query)
+    },
+    {
+      path: "/Order/5/getRelatedObjects",
+      objects: [],
+      pagination: { limit: 2, offset: 0, returned: 0, hasMore: false },
+      raw: (client: SevdeskClient, query: Page) =>
+        client.raw.order.getRelatedObjects({ path: { orderId: 5 }, query }),
+      list: (client: SevdeskClient, query: Page) => client.orders.listRelatedObjects(5, query)
+    }
+  ])("$path", ({ path, objects, pagination, raw, list }) => {
+    it.each([
+      { count: "null", countAll: { countAll: true }, wire: { objects, total: null } },
+      { count: "omitted", countAll: {}, wire: { objects } }
+    ])("keeps the wire response when the total is $count", async ({ countAll, wire }) => {
+      const { client, calls, requests } = fixture(() => structuredClone(wire));
+      const query = { limit: 2, offset: 0, ...countAll };
+      for (const result of [await raw(client, query), await list(client, query)]) {
+        expect(result.data).toEqual(objects);
+        expect(result.objects).toEqual(objects);
+        expect(result.json).toStrictEqual(wire);
+        expect(result.raw.data).toStrictEqual(wire);
+        expect(result.toJSON()).toStrictEqual(wire);
+        expect(result.pagination).toStrictEqual(pagination);
+      }
+      expect(requests()).toEqual([`get ${path}`, `get ${path}`]);
+      expect(calls.map((call) => call.params)).toEqual([query, query]);
+    });
+
+    it.each([0, "0"])("keeps an explicit zero total of %j", async (total) => {
+      const { client } = fixture(() => ({ objects: [], total }));
+      const result = await list(client, { countAll: true });
+      expect(result.pagination).toStrictEqual({ offset: 0, returned: 0, total: 0, hasMore: false });
+      expect(result.json.total).toBe(total);
+    });
+
+    it.each([false, "", "null", "1.5", -1, 0.5, 2 ** 53])(
+      "rejects a malformed total of %j",
+      async (total) => {
+        const { client } = fixture(() => ({ objects: [], total }));
+        await expect(list(client, { countAll: true }))
+          .rejects.toThrow(SevdeskResponseValidationError);
+      }
+    );
+  });
+
+  it("stops on repeated sublist rows while the filtered list pages through the order", async () => {
+    const { client, requests } = fixture((config) => {
+      const { limit, offset } = config.params;
+      return config.url === "/OrderPos"
+        ? { objects: rows.slice(offset, offset + limit), total: rows.length }
+        : { objects: rows, total: null };
+    });
+    const pages = paginate((page) => client.orders.listPositions(5, page), { limit: 2 });
+    expect((await pages.next()).value?.data).toHaveLength(3);
+    await expect(pages.next()).rejects.toThrow(RangeError);
+    const complete = await fetchAll(
+      (page) => client.orderPositions.list({ order: refs.order(5), ...page }),
+      { limit: 2 }
+    );
+    expect(complete.items.map((row) => row.id)).toEqual(["1", "2", "3"]);
+    expect(complete.pages.map((page) => page.pagination.returned)).toEqual([2, 1]);
+    expect(requests()).toEqual([
+      "get /Order/5/getPositions", "get /Order/5/getPositions", "get /OrderPos", "get /OrderPos"
+    ]);
   });
 });
 

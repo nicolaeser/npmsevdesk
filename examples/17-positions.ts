@@ -1,4 +1,4 @@
-import { createSevdeskClient, refs } from "npmsevdesk";
+import { createSevdeskClient, fetchAll, refs } from "npmsevdesk";
 
 const apiToken = process.env.SEVDESK_API_TOKEN;
 if (!apiToken) {
@@ -23,10 +23,16 @@ try {
   console.log(lines.pagination, discounts.pagination, related.pagination);
   console.log(credits.pagination, vouchers.pagination);
 
-  // Filter by order first, then use a position ID to fetch a single line.
-  const positions = await client.orderPositions.list({ order: refs.order(orderId), ...page });
-  if (positions.data[0]) {
-    const position = await client.orderPositions.get(Number(positions.data[0].id));
+  // orders.listPositions ignores limit and offset. Page through the filtered list instead.
+  const positions = await fetchAll(
+    (request) => client.orderPositions.list({ order: refs.order(orderId), ...request }),
+    { limit: 50 }
+  );
+  console.log("All order positions", positions.items.length);
+
+  // Use a position ID to fetch a single line.
+  if (positions.items[0]) {
+    const position = await client.orderPositions.get(Number(positions.items[0].id));
     console.log(position.response.status);
   }
 

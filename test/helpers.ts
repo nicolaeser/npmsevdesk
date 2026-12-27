@@ -1,4 +1,4 @@
-import {
+import axios, {
   AxiosError,
   AxiosHeaders,
   type AxiosAdapter,
@@ -18,6 +18,19 @@ export function jsonResponse<T>(
     headers: new AxiosHeaders(),
     config,
     request: {}
+  };
+}
+
+export function pdfResponse(
+  config: InternalAxiosRequestConfig,
+  objects: Readonly<Record<string, unknown>>
+): AxiosResponse {
+  const bare = new URL(axios.getUri(config)).searchParams.has("download");
+  return {
+    ...jsonResponse(config, bare ? "%PDF-1.7\n%\uFFFD\uFFFD\uFFFD\uFFFD\n" : { objects }),
+    headers: new AxiosHeaders({
+      "content-type": bare ? "application/pdf; charset=UTF-8" : "application/json"
+    })
   };
 }
 

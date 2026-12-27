@@ -82,9 +82,31 @@ A reported total must be a nonnegative safe integer. The SDK also accepts decima
 
 The helpers assume unique entities, including within a page. For example, IDs `"001"` and `1` match unless both rows specify different `objectName` values. For rows without IDs, identical pages are indistinguishable from an ignored offset. A repeated identity or repeated page raises `RangeError` before `paginate` yields that page. Treat earlier pages as incomplete on failure. `fetchAll` rejects without returning a partial collection. Payment booking by selector and contact upsert stop before writing if the lookup fails.
 
-**Invoice positions.** `client.invoices.listPositions(invoiceId, { countAll: true })` can receive `total: null` from `GET /Invoice/{invoiceId}/getPositions`. Since 0.7.1, the SDK treats `null` as an unknown count only for this operation. Both raw and curated results preserve `null` in `json.total` and `raw.data.total`, whose TypeScript types now include `null`. The SDK omits `pagination.total` when the count is unknown. An explicit zero remains zero.
+### Unknown totals
 
-`pagination.returned` counts rows on this page only. A short nonempty page with an unknown total cannot establish completeness. The endpoint can repeat positions at different offsets even without `countAll`. See [the invoice positions example](https://github.com/nicolaeser/npmsevdesk/blob/main/examples/13-sequences-users-and-dates.ts).
+With `countAll: true`, sevdesk can send `total: null` for four lists that belong to a single document:
+
+- `invoices.listPositions` (accepted since 0.7.1)
+- `orders.listPositions`, `orders.listDiscounts` and `orders.listRelatedObjects` (accepted since 0.7.2)
+
+The SDK treats `null` as an unknown count only for these operations. Both raw and curated results preserve `null` in `json.total` and `raw.data.total`, whose TypeScript types include `null`. The SDK omits `pagination.total` when the count is unknown. An explicit zero remains zero.
+
+`pagination.returned` counts rows on this page only. A short nonempty page with an unknown total cannot establish completeness. The invoice endpoint can repeat positions at different offsets even without `countAll`. See [the invoice positions example](https://github.com/nicolaeser/npmsevdesk/blob/main/examples/13-sequences-users-and-dates.ts).
+
+### All positions of an order
+
+`GET /Order/{orderId}/getPositions` ignores `limit` and `offset` and sends every row each time. `paginate` and `fetchAll` therefore stop `orders.listPositions` with a `RangeError` for repeated data. Use the filtered `orderPositions.list` instead, which counts and pages correctly.
+
+```ts
+import { fetchAll, refs } from "npmsevdesk";
+
+const lines = await fetchAll(
+  (page) => client.orderPositions.list({ order: refs.order(orderId), ...page }),
+  { limit: 50 }
+);
+```
+
+`textTemplates.list` also receives every row regardless of `limit` and `offset`, but its `total` is correct. Read it once from offset 0.
 
 ## Voucher positions and assets
 
@@ -137,6 +159,16 @@ The [sevdesk OpenAPI](https://api.sevdesk.de/openapi.yaml) describes cost centre
 `InvoiceType.NORMAL` is the official `"RE"` document class. It does not change when a tenant customizes the printed invoice name or number range. `invoiceNumber` and `customerNumber` are ordinary strings (`INV-2024-0001`, `CUST-42`). See `examples/12-tenant-identifiers.ts`.
 
 For e-invoices, `einvoiceReference` sets which reference the number in `customerInternalNote` is, such as `EInvoiceReferenceType.PURCHASE_ORDER` (`"BT-13"`). Any type other than `CUSTOM` requires `propertyIsEInvoice: true` and a non-empty note. Factory create and `invoices.update()` accept it. An update uses the loaded draft when the patch omits the flag or the note, and sends only the fields the caller set. `propertyEInvoiceMail` is the recipient address on invoice and credit-note create and update; `null` clears it. Credit notes also accept `propertyIsEInvoice` on create and update. The official OpenAPI documents `propertyIsEInvoice` on invoice create, not on invoice update, credit notes, or these mail and reference fields. A live tenant has not confirmed that the API persists the extra fields.
+
+## PDF files
+
+`invoices.getPdf(id)`, `creditNotes.getPdf(id)` and `orders.getPdf(id, { confirmCommit: true })` return the file name, MIME type and Base64 content in `result.data`. Pass `result.data` to `fileEnvelopeBytes` from `npmsevdesk` to get the bytes. See `examples/11-layout-pdf-xml-and-parts.ts`.
+
+- **Fixed in 0.7.2.** Earlier versions always sent `download`. sevdesk then answers with the bare PDF instead of the documented JSON, even for `download=false`, so all three methods failed with `SevdeskResponseValidationError`. They no longer send the parameter.
+- **The `download` option** remains for compatibility and only controls a local check. By default and with `true`, a response without content raises `SevdeskResponseValidationError`. With `false`, the SDK also accepts a file name or MIME type without content.
+- **Send state.** The methods send `preventSendBy=true`, so sevdesk does not mark the document as sent. Only `markAsDownloaded: true` changes that.
+- **File names of drafts** can be just `.pdf`, as observed for a draft credit note. The SDK returns the name unchanged, so choose your own before saving the file.
+- **Raw calls.** Omit `download` from `invoiceGetPdf`, `creditNoteGetPdf` and `orderGetPdf`, and set `preventSendBy: true` yourself. With `download`, the client decodes the binary PDF as text, which damages the file beyond repair.
 
 ## Writes
 

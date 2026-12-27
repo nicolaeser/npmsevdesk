@@ -5,6 +5,13 @@ import type { PaginationMetadata, PrimaryData, SevdeskResult } from "../types/re
 import { SevdeskResponseValidationError } from "./errors.js";
 import { safeAxiosResponse } from "./axios-security.js";
 
+const nullableTotalOperations: ReadonlySet<OperationId | undefined> = new Set<OperationId>([
+  "getInvoicePositionsById",
+  "getOrderPositionsById",
+  "getDiscounts",
+  "getRelatedObjects"
+]);
+
 export function createResult<TJson, TRequestBody = unknown>(
   raw: AxiosResponse<TJson, TRequestBody>,
   query?: Readonly<Record<string, unknown>>,
@@ -139,7 +146,7 @@ function headerValue(headers: AxiosResponse["headers"], name: string): string | 
 }
 
 function paginationTotal(value: unknown, operationId?: OperationId): number | undefined {
-  if (value === undefined || (value === null && operationId === "getInvoicePositionsById")) {
+  if (value === undefined || (value === null && nullableTotalOperations.has(operationId))) {
     return undefined;
   }
   const total = typeof value === "string" && /^\d+$/.test(value.trim()) ? Number(value) : value;
