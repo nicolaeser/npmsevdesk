@@ -73,6 +73,28 @@ describe.skipIf(!enabled)("sevdesk read-only live contract", () => {
     const templates = await live.textTemplates.list({ limit: 1, countAll: true });
     expect(templates.raw.status).toBe(200);
   });
+  it("reads the company, countries, and payment methods", async () => {
+    const live = requireLiveClient();
+    const company = await live.company.get();
+    expect(company.data.objectName).toBe("SevClient");
+    const table = await live.countries.getTable();
+    expect(table.data.idByCode).toMatchObject({ DE: expect.any(String), GB: expect.any(String) });
+    expect(table.data.codeById[table.data.idByCode["GB"] ?? ""]).toBe("GB");
+    const country = await live.countries.getByCode("AE");
+    expect(country.data.nameEn).toBe("United Arab Emirates");
+    const methods = await live.paymentMethods.list();
+    expect(methods.data.length).toBeGreaterThan(0);
+  });
+  it("reads the letter jobs of existing documents", async () => {
+    const live = requireLiveClient();
+    for (const documents of [live.invoices, live.creditNotes, live.orders]) {
+      const id = Number((await documents.list({ limit: 1 })).data[0]?.id);
+      if (!Number.isSafeInteger(id) || id <= 0) continue;
+      const jobs = await documents.listLetterJobs(id);
+      expect(jobs.raw.status).toBe(200);
+      expect(Array.isArray(jobs.data)).toBe(true);
+    }
+  });
   it("can select a layout template by name when the tenant has one", async () => {
     const listed = await requireLiveClient().layout.listTemplates({ type: "Invoice" });
     expect(listed.raw.status).toBe(200);

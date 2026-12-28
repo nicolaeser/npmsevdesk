@@ -42,7 +42,8 @@ with typed references and enums, and keep `client.request()` only for ungenerate
   Raw operations must retain their generated ID types. Strict lookups must require exactly one
   match; a `find*` lookup may make only the zero-match branch optional and must still reject
   ambiguity. Check-account and cost centre lookups must scan all pages because their
-  collection requests lack the required exact filters.
+  collection requests lack the required exact filters. Country codes repeat on live tenants, so
+  `client.countries` must refuse a single unclear country and must not guess a row or reject the list.
 - Curated `list` and `get` inputs must use their resource-specific embed unions. `rawEmbed()` is the
   explicit reviewed compatibility escape for a newer server path; public types must not be widened
   to arbitrary strings.

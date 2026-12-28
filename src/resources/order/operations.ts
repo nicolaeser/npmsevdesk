@@ -33,6 +33,11 @@ export class OrderResource extends BaseResource {
   ): Promise<ResultFor<operations["getOrderById"]>> {
     return this.call("getOrderById", request);
   }
+  getOrderLetterJobs(
+    request: RequestFor<operations["getOrderLetterJobs"]>
+  ): Promise<ResultFor<operations["getOrderLetterJobs"]>> {
+    return this.call("getOrderLetterJobs", request);
+  }
   getOrderPositionsById(
     request: RequestFor<operations["getOrderPositionsById"]>
   ): Promise<ResultFor<operations["getOrderPositionsById"]>> {
@@ -62,6 +67,11 @@ export class OrderResource extends BaseResource {
     request: RequestFor<operations["sendorderViaEMail"]>
   ): Promise<ResultFor<operations["sendorderViaEMail"]>> {
     return this.call("sendorderViaEMail", request);
+  }
+  sendOrderViaPost(
+    request: RequestFor<operations["sendOrderViaPost"]>
+  ): Promise<ResultFor<operations["sendOrderViaPost"]>> {
+    return this.call("sendOrderViaPost", request);
   }
   updateOrder(
     request: RequestFor<operations["updateOrder"]>

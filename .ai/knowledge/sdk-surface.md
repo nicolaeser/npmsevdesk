@@ -13,6 +13,22 @@ Load this when adopting the package or choosing between curated, lookup, tax, an
   numbers/names, countries and cost centres. Only `find*` allows zero matches. Duplicates
   always fail. `lookup.part` normalizes numeric string IDs to safe integers and preserves the
   original page evidence. See `src/lookup/lookup.ts` and `test/lookup.test.ts`.
+- `client.countries` reads sevdesk's live country list, which `lookup.country` rejects
+  ([reason](known-limitations.md)). `getTable()` returns `codeById`, `idByCode` and
+  `ambiguousCodes`, `getByCode(code)` returns one row, and `list()` returns pages with an upper-case
+  `code` or `null`. For a repeated code only the single row whose `nameEn` equals the English
+  `Intl.DisplayNames` name counts. Otherwise only that country is refused. See
+  `src/bundles/countries.ts` and `test/countries-company.test.ts`.
+- `client.company.get()` reads the `SevClient` of the token and returns `smallSettlement`,
+  `showNet` and `printDeliveryDate` as booleans, or omits an unrecognized value.
+  `client.paymentMethods.list()` returns the IDs for `refs.paymentMethod(id)`. See
+  `examples/21-company-countries-and-letters.ts`.
+- `invoices`, `creditNotes` and `orders` have `sendByPost(id, { confirm: true })` and
+  `listLetterJobs(id)`. Retry and evidence rules belong to
+  [sevdesk integration safety](../instructions/sevdesk-integration-safety.md).
+- `creditNotes.create` takes `refSrcInvoice: refs.invoice(id)`, `deliveryDate` and
+  `deliveryDateUntil` and sends both dates unchanged. A numeric `refSrcInvoice` keeps its wire form
+  for compatibility although sevdesk rejects it. See `test/credit-note-source.test.ts`.
 - `client.costCentres` manages master data. Use `get(id)` or `lookup.costCentre` with exactly
   one of `id`, `number` or `name`. Both return lookup results with all pages. Use
   `refs.costCentre(id)` for invoice, credit-note and voucher list filters, Factory payloads

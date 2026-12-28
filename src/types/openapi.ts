@@ -165,6 +165,33 @@ export interface paths {
   "/CreditNotePos": {
     get: operations["getcreditNotePositions"];
   };
+  "/StaticCountry": {
+    get: operations["getStaticCountries"];
+  };
+  "/PaymentMethod": {
+    get: operations["getPaymentMethods"];
+  };
+  "/SevClient": {
+    get: operations["getSevClient"];
+  };
+  "/Invoice/{invoiceId}/getLetterJobs": {
+    get: operations["getInvoiceLetterJobs"];
+  };
+  "/Invoice/{invoiceId}/sendViaPost": {
+    post: operations["sendInvoiceViaPost"];
+  };
+  "/CreditNote/{creditNoteId}/getLetterJobs": {
+    get: operations["getCreditNoteLetterJobs"];
+  };
+  "/CreditNote/{creditNoteId}/sendViaPost": {
+    post: operations["sendCreditNoteViaPost"];
+  };
+  "/Order/{orderId}/getLetterJobs": {
+    get: operations["getOrderLetterJobs"];
+  };
+  "/Order/{orderId}/sendViaPost": {
+    post: operations["sendOrderViaPost"];
+  };
   "/SevClient/{SevClientId}/updateExportConfig": {
     put: operations["updateExportConfig"];
   };
@@ -1039,6 +1066,12 @@ export interface components {
         readonly objectName: "SevClient";
       };
       deliveryDate?: string;
+      deliveryDateUntil?: string | null;
+      bookingCategory?: string | null;
+      refSrcInvoice?: {
+        id: string;
+        objectName: "Invoice";
+      } | null;
       smallSettlement?: boolean | null;
       contactPerson?: {
         id: string;
@@ -2550,6 +2583,66 @@ export interface components {
       text?: string;
       translationCode?: string;
       update?: string;
+    };
+    Model_LetterJobResponse: {
+      id?: string | number | null;
+      objectName?: string;
+      [field: string]: unknown;
+    };
+    Model_SevClientResponse: {
+      id: string;
+      objectName: "SevClient";
+      create?: string | null;
+      update?: string | null;
+      name?: string | null;
+      nameAddition?: string | null;
+      status?: string | null;
+      type?: string | null;
+      addressStreet?: string | null;
+      addressZip?: string | null;
+      addressCity?: string | null;
+      contactPhone?: string | null;
+      contactFax?: string | null;
+      contactEmail?: string | null;
+      paypalEmail?: string | null;
+      website?: string | null;
+      domain?: string | null;
+      ceoName?: string | null;
+      formOfCompany?: string | null;
+      companyRegister?: string | null;
+      districtCourt?: string | null;
+      vatNumber?: string | null;
+      taxNumber?: string | null;
+      bank?: string | null;
+      bankNumber?: string | null;
+      bankAccountNumber?: string | null;
+      bankIban?: string | null;
+      bankBic?: string | null;
+      defaultCurrency?: string | null;
+      invoiceTimeToPay?: string | null;
+      chartOfAccounts?: string | null;
+      smallSettlement?: string | null;
+      showNet?: string | null;
+      printDeliveryDate?: string | null;
+      autosetDeliveryDate?: string | null;
+      accountantNumber?: string | null;
+      accountantClientNumber?: string | null;
+      accountingYearBegin?: string | null;
+      templateMainColor?: string | null;
+      templateSubColor?: string | null;
+      templateHeadlineColor?: string | null;
+      addressCountry?: {
+        id: string;
+        objectName: "StaticCountry";
+      } | null;
+      accountingChart?: {
+        id: string;
+        objectName: "AccountingChart";
+      } | null;
+      accountingSystem?: {
+        id: string;
+        objectName: "AccountingSystem";
+      } | null;
     };
     Model_SevUserResponse: {
       additionalInformation?: string;
@@ -7966,6 +8059,274 @@ export interface operations {
               base64Encoded?: boolean;
               content?: string | null;
             } | null;
+          };
+        };
+      };
+      400: {
+        content: never;
+      };
+      401: {
+        content: never;
+      };
+      404: {
+        content: never;
+      };
+      500: {
+        content: never;
+      };
+    };
+  };
+  getStaticCountries: {
+    parameters: {
+      query?: {
+        countAll?: components["parameters"]["countAll"];
+        offset?: components["parameters"]["offset"];
+        limit?: components["parameters"]["limit"];
+      };
+    };
+    responses: {
+      200: {
+        content: {
+          "application/json": {
+            objects: components["schemas"]["Model_StaticCountryResponse"][];
+            total?: number;
+          };
+        };
+      };
+      400: {
+        content: never;
+      };
+      401: {
+        content: never;
+      };
+      404: {
+        content: never;
+      };
+      500: {
+        content: never;
+      };
+    };
+  };
+  getPaymentMethods: {
+    parameters: {
+      query?: {
+        countAll?: components["parameters"]["countAll"];
+        offset?: components["parameters"]["offset"];
+        limit?: components["parameters"]["limit"];
+      };
+    };
+    responses: {
+      200: {
+        content: {
+          "application/json": {
+            objects: components["schemas"]["Model_PaymentMethodResponse"][];
+            total?: number;
+          };
+        };
+      };
+      400: {
+        content: never;
+      };
+      401: {
+        content: never;
+      };
+      404: {
+        content: never;
+      };
+      500: {
+        content: never;
+      };
+    };
+  };
+  getSevClient: {
+    responses: {
+      200: {
+        content: {
+          "application/json": {
+            objects?: components["schemas"]["Model_SevClientResponse"][] | components["schemas"]["Model_SevClientResponse"] | null;
+          };
+        };
+      };
+      400: {
+        content: never;
+      };
+      401: {
+        content: never;
+      };
+      404: {
+        content: never;
+      };
+      500: {
+        content: never;
+      };
+    };
+  };
+  getInvoiceLetterJobs: {
+    parameters: {
+      path: {
+        invoiceId: number;
+      };
+    };
+    responses: {
+      200: {
+        content: {
+          "application/json": {
+            objects?: components["schemas"]["Model_LetterJobResponse"][] | components["schemas"]["Model_LetterJobResponse"] | null;
+          };
+        };
+      };
+      400: {
+        content: never;
+      };
+      401: {
+        content: never;
+      };
+      404: {
+        content: never;
+      };
+      500: {
+        content: never;
+      };
+    };
+  };
+  sendInvoiceViaPost: {
+    parameters: {
+      path: {
+        invoiceId: number;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": Record<string, never>;
+      };
+    };
+    responses: {
+      200: {
+        content: {
+          "application/json": {
+            objects?: components["schemas"]["Model_LetterJobResponse"][] | components["schemas"]["Model_LetterJobResponse"] | null;
+          };
+        };
+      };
+      400: {
+        content: never;
+      };
+      401: {
+        content: never;
+      };
+      404: {
+        content: never;
+      };
+      500: {
+        content: never;
+      };
+    };
+  };
+  getCreditNoteLetterJobs: {
+    parameters: {
+      path: {
+        creditNoteId: number;
+      };
+    };
+    responses: {
+      200: {
+        content: {
+          "application/json": {
+            objects?: components["schemas"]["Model_LetterJobResponse"][] | components["schemas"]["Model_LetterJobResponse"] | null;
+          };
+        };
+      };
+      400: {
+        content: never;
+      };
+      401: {
+        content: never;
+      };
+      404: {
+        content: never;
+      };
+      500: {
+        content: never;
+      };
+    };
+  };
+  sendCreditNoteViaPost: {
+    parameters: {
+      path: {
+        creditNoteId: number;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": Record<string, never>;
+      };
+    };
+    responses: {
+      200: {
+        content: {
+          "application/json": {
+            objects?: components["schemas"]["Model_LetterJobResponse"][] | components["schemas"]["Model_LetterJobResponse"] | null;
+          };
+        };
+      };
+      400: {
+        content: never;
+      };
+      401: {
+        content: never;
+      };
+      404: {
+        content: never;
+      };
+      500: {
+        content: never;
+      };
+    };
+  };
+  getOrderLetterJobs: {
+    parameters: {
+      path: {
+        orderId: number;
+      };
+    };
+    responses: {
+      200: {
+        content: {
+          "application/json": {
+            objects?: components["schemas"]["Model_LetterJobResponse"][] | components["schemas"]["Model_LetterJobResponse"] | null;
+          };
+        };
+      };
+      400: {
+        content: never;
+      };
+      401: {
+        content: never;
+      };
+      404: {
+        content: never;
+      };
+      500: {
+        content: never;
+      };
+    };
+  };
+  sendOrderViaPost: {
+    parameters: {
+      path: {
+        orderId: number;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": Record<string, never>;
+      };
+    };
+    responses: {
+      200: {
+        content: {
+          "application/json": {
+            objects?: components["schemas"]["Model_LetterJobResponse"][] | components["schemas"]["Model_LetterJobResponse"] | null;
           };
         };
       };

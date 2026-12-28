@@ -22,7 +22,7 @@ try {
   const contact = await client.lookup.contact({ customerNumber: "K-10042" });
   const account = await client.lookup.checkAccount({ iban });
   const part = await client.lookup.part({ partNumber: "SKU-123" });
-  const country = await client.lookup.country({ code: "FR" });
+  const country = await client.countries.getByCode("FR");
   console.log({
     contactId: contact.data.id,
     checkAccountId: account.data.id,

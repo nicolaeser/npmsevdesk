@@ -948,6 +948,17 @@ const generatedOperationCatalog = {
     deprecated: false,
     query: []
   },
+  "getCreditNoteLetterJobs": {
+    operationId: "getCreditNoteLetterJobs",
+    method: "GET",
+    path: "/CreditNote/{creditNoteId}/getLetterJobs",
+    tag: "CreditNote",
+    requestContentType: null,
+    responseContentType: "application/json",
+    retrySafe: true,
+    deprecated: false,
+    query: []
+  },
   "getcreditNotePositions": {
     operationId: "getcreditNotePositions",
     method: "GET",
@@ -1013,6 +1024,17 @@ const generatedOperationCatalog = {
     retrySafe: true,
     deprecated: false,
     query: [{"name":"embed","style":"form","explode":false,"array":true}]
+  },
+  "getInvoiceLetterJobs": {
+    operationId: "getInvoiceLetterJobs",
+    method: "GET",
+    path: "/Invoice/{invoiceId}/getLetterJobs",
+    tag: "Invoice",
+    requestContentType: null,
+    responseContentType: "application/json",
+    retrySafe: true,
+    deprecated: false,
+    query: []
   },
   "getInvoicePos": {
     operationId: "getInvoicePos",
@@ -1113,6 +1135,17 @@ const generatedOperationCatalog = {
     deprecated: false,
     query: []
   },
+  "getOrderLetterJobs": {
+    operationId: "getOrderLetterJobs",
+    method: "GET",
+    path: "/Order/{orderId}/getLetterJobs",
+    tag: "Order",
+    requestContentType: null,
+    responseContentType: "application/json",
+    retrySafe: true,
+    deprecated: false,
+    query: []
+  },
   "getOrderPositionById": {
     operationId: "getOrderPositionById",
     method: "GET",
@@ -1179,6 +1212,17 @@ const generatedOperationCatalog = {
     deprecated: false,
     query: [{"name":"partNumber","style":"form","explode":false,"array":false},{"name":"name","style":"form","explode":false,"array":false},{"name":"countAll","style":"form","explode":true,"array":false},{"name":"offset","style":"form","explode":true,"array":false},{"name":"limit","style":"form","explode":true,"array":false},{"name":"embed","style":"form","explode":false,"array":true}]
   },
+  "getPaymentMethods": {
+    operationId: "getPaymentMethods",
+    method: "GET",
+    path: "/PaymentMethod",
+    tag: "PaymentMethod",
+    requestContentType: null,
+    responseContentType: "application/json",
+    retrySafe: true,
+    deprecated: false,
+    query: [{"name":"countAll","style":"form","explode":true,"array":false},{"name":"limit","style":"form","explode":true,"array":false},{"name":"offset","style":"form","explode":true,"array":false}]
+  },
   "getPlaceholder": {
     operationId: "getPlaceholder",
     method: "GET",
@@ -1223,6 +1267,17 @@ const generatedOperationCatalog = {
     deprecated: false,
     query: [{"name":"includeItself","style":"form","explode":true,"array":false},{"name":"sortByType","style":"form","explode":true,"array":false},{"name":"embed","style":"form","explode":false,"array":true},{"name":"countAll","style":"form","explode":true,"array":false},{"name":"offset","style":"form","explode":true,"array":false},{"name":"limit","style":"form","explode":true,"array":false}]
   },
+  "getSevClient": {
+    operationId: "getSevClient",
+    method: "GET",
+    path: "/SevClient",
+    tag: "SevClient",
+    requestContentType: null,
+    responseContentType: "application/json",
+    retrySafe: true,
+    deprecated: false,
+    query: []
+  },
   "getSevUserById": {
     operationId: "getSevUserById",
     method: "GET",
@@ -1244,6 +1299,17 @@ const generatedOperationCatalog = {
     retrySafe: true,
     deprecated: false,
     query: [{"name":"countAll","style":"form","explode":true,"array":false},{"name":"offset","style":"form","explode":true,"array":false},{"name":"limit","style":"form","explode":true,"array":false},{"name":"embed","style":"form","explode":false,"array":true},{"name":"ignoreRoles","style":"deepObject","explode":true,"array":false}]
+  },
+  "getStaticCountries": {
+    operationId: "getStaticCountries",
+    method: "GET",
+    path: "/StaticCountry",
+    tag: "StaticCountry",
+    requestContentType: null,
+    responseContentType: "application/json",
+    retrySafe: true,
+    deprecated: false,
+    query: [{"name":"countAll","style":"form","explode":true,"array":false},{"name":"limit","style":"form","explode":true,"array":false},{"name":"offset","style":"form","explode":true,"array":false}]
   },
   "getTagById": {
     operationId: "getTagById",
@@ -1542,6 +1608,18 @@ const generatedOperationCatalog = {
     deprecated: false,
     query: []
   },
+  "sendCreditNoteViaPost": {
+    operationId: "sendCreditNoteViaPost",
+    method: "POST",
+    path: "/CreditNote/{creditNoteId}/sendViaPost",
+    tag: "CreditNote",
+    requestContentType: "application/json",
+    responseContentType: "application/json",
+    retrySafe: false,
+    neverRetry: true,
+    deprecated: false,
+    query: []
+  },
   "sendInvoiceViaEMail": {
     operationId: "sendInvoiceViaEMail",
     method: "POST",
@@ -1553,6 +1631,18 @@ const generatedOperationCatalog = {
     deprecated: false,
     query: []
   },
+  "sendInvoiceViaPost": {
+    operationId: "sendInvoiceViaPost",
+    method: "POST",
+    path: "/Invoice/{invoiceId}/sendViaPost",
+    tag: "Invoice",
+    requestContentType: "application/json",
+    responseContentType: "application/json",
+    retrySafe: false,
+    neverRetry: true,
+    deprecated: false,
+    query: []
+  },
   "sendorderViaEMail": {
     operationId: "sendorderViaEMail",
     method: "POST",
@@ -1561,6 +1651,18 @@ const generatedOperationCatalog = {
     requestContentType: "application/json",
     responseContentType: "application/json",
     retrySafe: false,
+    deprecated: false,
+    query: []
+  },
+  "sendOrderViaPost": {
+    operationId: "sendOrderViaPost",
+    method: "POST",
+    path: "/Order/{orderId}/sendViaPost",
+    tag: "Order",
+    requestContentType: "application/json",
+    responseContentType: "application/json",
+    retrySafe: false,
+    neverRetry: true,
     deprecated: false,
     query: []
   },

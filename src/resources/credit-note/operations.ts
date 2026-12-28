@@ -58,6 +58,11 @@ export class CreditNoteResource extends BaseResource {
   ): Promise<ResultFor<operations["getcreditNoteById"]>> {
     return this.call("getcreditNoteById", request);
   }
+  getCreditNoteLetterJobs(
+    request: RequestFor<operations["getCreditNoteLetterJobs"]>
+  ): Promise<ResultFor<operations["getCreditNoteLetterJobs"]>> {
+    return this.call("getCreditNoteLetterJobs", request);
+  }
   getCreditNotes(
     request: RequestFor<operations["getCreditNotes"]> = {}
   ): Promise<ResultFor<operations["getCreditNotes"]>> {
@@ -72,6 +77,11 @@ export class CreditNoteResource extends BaseResource {
     request: RequestFor<operations["sendCreditNoteViaEMail"]>
   ): Promise<ResultFor<operations["sendCreditNoteViaEMail"]>> {
     return this.call("sendCreditNoteViaEMail", request);
+  }
+  sendCreditNoteViaPost(
+    request: RequestFor<operations["sendCreditNoteViaPost"]>
+  ): Promise<ResultFor<operations["sendCreditNoteViaPost"]>> {
+    return this.call("sendCreditNoteViaPost", request);
   }
   updatecreditNote(
     request: RequestFor<operations["updatecreditNote"]>

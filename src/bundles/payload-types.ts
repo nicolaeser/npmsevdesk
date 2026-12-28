@@ -65,7 +65,11 @@ export type VoucherFactoryPayload = Replace<
   }
 >;
 
-export type CreditNoteFactoryPayload = Replace<
+type SourceInvoicePayload<TReference> = TReference extends { readonly objectName: "Invoice" }
+  ? { id: number; objectName: "Invoice" }
+  : number;
+
+export type CreditNoteFactoryPayload<TSourceInvoice = number> = Replace<
   RawCreditNoteFactoryPayload,
   {
     creditNote: Replace<
@@ -76,7 +80,9 @@ export type CreditNoteFactoryPayload = Replace<
         taxRule?: { id: number; objectName: "TaxRule" };
         taxType?: string;
         deliveryAddressCountry?: { id: number; objectName: "StaticCountry" };
-        refSrcInvoice?: number;
+        deliveryDate?: string | number | null;
+        deliveryDateUntil?: string | number | null;
+        refSrcInvoice?: TSourceInvoice;
         refSrcVoucher?: number;
         propertyIsEInvoice?: boolean | null;
         costCentre?: { id: number; objectName: "CostCentre" };
@@ -84,6 +90,12 @@ export type CreditNoteFactoryPayload = Replace<
       }
     >;
   }
+>;
+
+export type CreditNoteFactoryPayloadFor<TInput> = CreditNoteFactoryPayload<
+  TInput extends { readonly creditNote: { readonly refSrcInvoice: infer TReference } }
+    ? SourceInvoicePayload<TReference>
+    : number
 >;
 
 export interface InvoiceBookingPayload<TType extends string = string> {

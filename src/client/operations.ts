@@ -49,6 +49,7 @@ export const readArrayContracts: Partial<Record<keyof operations, ReadArrayContr
   getcreditNotePositions: "required",
   getProgress: "progress",
   getParts: "required",
+  getPaymentMethods: "required",
   getPartById: "optional",
   getInvoices: "required",
   getInvoiceById: "optional",
@@ -69,6 +70,7 @@ export const readArrayContracts: Partial<Record<keyof operations, ReadArrayContr
   getTagRelations: "required",
   getDocuments: "required",
   getSevUsers: "required",
+  getStaticCountries: "required",
   getSevUserById: "optional",
   getTextTemplate: "required"
 } satisfies ReadArrayContracts;

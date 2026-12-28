@@ -1,7 +1,9 @@
 import type { AxiosInstance } from "axios";
 import { CheckAccountsBundle } from "../bundles/check-accounts.js";
+import { CompanyBundle } from "../bundles/company.js";
 import { ContactsBundle } from "../bundles/contacts.js";
 import { CostCentresBundle } from "../bundles/cost-centres.js";
+import { CountriesBundle } from "../bundles/countries.js";
 import { CreditNotesBundle } from "../bundles/credit-notes.js";
 import { DocumentsBundle } from "../bundles/documents.js";
 import { ExportsBundle } from "../bundles/exports.js";
@@ -10,6 +12,7 @@ import { LayoutBundle } from "../bundles/layout.js";
 import { OrderPositionsBundle } from "../bundles/order-positions.js";
 import { OrdersBundle } from "../bundles/orders.js";
 import { PartsBundle } from "../bundles/parts.js";
+import { PaymentMethodsBundle } from "../bundles/payment-methods.js";
 import { PaymentsBundle } from "../bundles/payments.js";
 import { PrivateTransactionRulesBundle } from "../bundles/private-transaction-rules.js";
 import { RemindersBundle } from "../bundles/reminders.js";
@@ -51,10 +54,13 @@ export class SevdeskClient implements OperationExecutor {
   public readonly reminders: RemindersBundle;
   public readonly layout: LayoutBundle;
   public readonly parts: PartsBundle;
+  public readonly paymentMethods: PaymentMethodsBundle;
   public readonly sequences: SequencesBundle;
   public readonly users: UsersBundle;
   public readonly checkAccounts: CheckAccountsBundle;
+  public readonly company: CompanyBundle;
   public readonly costCentres: CostCentresBundle;
+  public readonly countries: CountriesBundle;
   public readonly documents: DocumentsBundle;
   public readonly orderPositions: OrderPositionsBundle;
   public readonly privateTransactionRules: PrivateTransactionRulesBundle;
@@ -75,10 +81,13 @@ export class SevdeskClient implements OperationExecutor {
     readonly reminders: RemindersBundle;
     readonly layout: LayoutBundle;
     readonly parts: PartsBundle;
+    readonly paymentMethods: PaymentMethodsBundle;
     readonly sequences: SequencesBundle;
     readonly users: UsersBundle;
     readonly checkAccounts: CheckAccountsBundle;
+    readonly company: CompanyBundle;
     readonly costCentres: CostCentresBundle;
+    readonly countries: CountriesBundle;
     readonly documents: DocumentsBundle;
     readonly orderPositions: OrderPositionsBundle;
     readonly privateTransactionRules: PrivateTransactionRulesBundle;
@@ -103,10 +112,13 @@ export class SevdeskClient implements OperationExecutor {
     this.reminders = new RemindersBundle(this);
     this.layout = new LayoutBundle(this);
     this.parts = new PartsBundle(this);
+    this.paymentMethods = new PaymentMethodsBundle(this);
     this.sequences = new SequencesBundle(this);
     this.users = new UsersBundle(this);
     this.checkAccounts = new CheckAccountsBundle(this);
+    this.company = new CompanyBundle(this);
     this.costCentres = new CostCentresBundle(this);
+    this.countries = new CountriesBundle(this);
     this.documents = new DocumentsBundle(this);
     this.orderPositions = new OrderPositionsBundle(this);
     this.privateTransactionRules = new PrivateTransactionRulesBundle(this);
@@ -138,10 +150,13 @@ export class SevdeskClient implements OperationExecutor {
       reminders: this.reminders,
       layout: this.layout,
       parts: this.parts,
+      paymentMethods: this.paymentMethods,
       sequences: this.sequences,
       users: this.users,
       checkAccounts: this.checkAccounts,
+      company: this.company,
       costCentres: this.costCentres,
+      countries: this.countries,
       documents: this.documents,
       orderPositions: this.orderPositions,
       privateTransactionRules: this.privateTransactionRules,

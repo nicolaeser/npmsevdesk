@@ -36,6 +36,14 @@ import {
 } from "./positions.js";
 import type { DocumentLayoutInput, SetLayoutWorkflowResult } from "./layout.js";
 import {
+  assertPostConfirmed,
+  mapLetterJobListResult,
+  mapPostDispatchResult,
+  type LetterJobListResult,
+  type PostDispatchConfirmation,
+  type PostDispatchResult
+} from "./letter-jobs.js";
+import {
   mapCreatedContractNoteResult,
   mapCreatedPackingListResult,
   mapPdfResult,
@@ -350,6 +358,32 @@ export class OrdersBundle {
         requestOptions
       )
     );
+  }
+  public async sendByPost(
+    orderId: SevdeskIdInput,
+    options: PostDispatchConfirmation,
+    requestOptions?: CuratedRequestOptions
+  ): Promise<PostDispatchResult> {
+    assertPostConfirmed(options, "orders.sendByPost");
+    const result = await this.client.raw.order.sendOrderViaPost(
+      asRequest<"sendOrderViaPost">(
+        { path: { orderId: numericId(orderId, "order") }, body: {} },
+        workflowWriteOptions(requestOptions)
+      )
+    );
+    return mapPostDispatchResult(result);
+  }
+  public async listLetterJobs(
+    orderId: SevdeskIdInput,
+    requestOptions?: CuratedRequestOptions
+  ): Promise<LetterJobListResult> {
+    const result = await this.client.raw.order.getOrderLetterJobs(
+      asRequest<"getOrderLetterJobs">(
+        { path: { orderId: numericId(orderId, "order") } },
+        requestOptions
+      )
+    );
+    return mapLetterJobListResult(result);
   }
   public async markAsSent(
     orderId: SevdeskIdInput,
