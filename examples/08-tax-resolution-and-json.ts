@@ -10,7 +10,7 @@ const client = createSevdeskClient({ apiToken });
 
 try {
   // Use the country ID from this tenant for the French OSS example.
-  const france = await client.lookup.country({ code: "FR" });
+  const france = await client.countries.getByCode("FR");
 
   // Supply the rate verified for the invoice date.
   const resolution = await client.taxes.resolveDigitalService({

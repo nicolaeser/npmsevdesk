@@ -17,9 +17,12 @@ import { LayoutResource } from "./layout/index.js";
 import { OrderResource } from "./order/index.js";
 import { OrderPosResource } from "./order-pos/index.js";
 import { PartResource } from "./part/index.js";
+import { PaymentMethodResource } from "./payment-method/index.js";
 import { PrivateTransactionRuleResource } from "./private-transaction-rule/index.js";
 import { ReportResource } from "./report/index.js";
+import { SevClientResource } from "./sev-client/index.js";
 import { SevUserResource } from "./sev-user/index.js";
+import { StaticCountryResource } from "./static-country/index.js";
 import { TagResource } from "./tag/index.js";
 import { TextTemplateResource } from "./text-template/index.js";
 import { VoucherResource } from "./voucher/index.js";
@@ -45,9 +48,12 @@ export function createRawResources(executor: OperationExecutor) {
     order: new OrderResource(executor),
     orderPos: new OrderPosResource(executor),
     part: new PartResource(executor),
+    paymentMethod: new PaymentMethodResource(executor),
     privateTransactionRule: new PrivateTransactionRuleResource(executor),
     report: new ReportResource(executor),
+    sevClient: new SevClientResource(executor),
     sevUser: new SevUserResource(executor),
+    staticCountry: new StaticCountryResource(executor),
     tag: new TagResource(executor),
     textTemplate: new TextTemplateResource(executor),
     voucher: new VoucherResource(executor),

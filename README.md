@@ -16,6 +16,16 @@ Version 0.7 requires Node.js 26 or newer. Upgrade your development, CI and produ
 - Review [response types](#reading-responses) for amounts, tax rule IDs, credit notes and DATEV progress. Check that a voucher position's `net` value is a boolean before using it.
 - Move any declared filters from `extraQuery` to `query`. Duplicate filter names now fail before the request.
 
+## Changes in 0.8.0
+
+New methods cover six sevdesk requests that previously needed `client.request()`. Existing calls behave as before.
+
+- **Countries.** `countries.getTable()`, `countries.getByCode(code)` and `countries.list()` read sevdesk's live country list, which `lookup.country` rejects. See [countries](#countries).
+- **Payment methods.** `paymentMethods.list()` returns the IDs that `refs.paymentMethod(id)` needs, for example for e-invoices.
+- **Your own company.** `company.get()` reads the company the API token belongs to.
+- **Letters.** `sendByPost` and `listLetterJobs` on `invoices`, `creditNotes` and `orders`. Sending costs money. See [letters by post](#letters-by-post).
+- **Credit notes for an invoice.** `creditNotes.create` accepts `refSrcInvoice: refs.invoice(id)`, `deliveryDate` and `deliveryDateUntil`. See [correcting an invoice](#correcting-an-invoice).
+
 ## Changes in 0.7.3
 
 Live checks against a tenant with bookkeeping system 2.0 found these errors. Update if you use exports, reports or DATEV jobs.
@@ -57,8 +67,8 @@ client.dispose();
 
 ## What to call
 
-- Use `client.contacts`, `invoices`, `orders`, `orderPositions`, `creditNotes`, `vouchers`, `documents`, `payments`, `reminders`, `layout`, `parts`, `sequences`, `users`, `checkAccounts`, `transactions`, `privateTransactionRules`, `costCentres`, `exports`, `reports`, `tags` and `textTemplates` for modeled business flows. The same objects are also on `client.bundles`.
-- Use `client.lookup` for an exact customer number, IBAN, part, country or cost centre. Strict lookups reject zero or multiple matches. `find*` returns `undefined` for zero matches and rejects ambiguous matches.
+- Use `client.contacts`, `invoices`, `orders`, `orderPositions`, `creditNotes`, `vouchers`, `documents`, `payments`, `reminders`, `layout`, `parts`, `sequences`, `users`, `company`, `countries`, `paymentMethods`, `checkAccounts`, `transactions`, `privateTransactionRules`, `costCentres`, `exports`, `reports`, `tags` and `textTemplates` for modeled business flows. The same objects are also on `client.bundles`.
+- Use `client.lookup` for an exact customer number, IBAN, part or cost centre, and `client.countries` for [countries](#countries). Strict lookups reject zero or multiple matches. `find*` returns `undefined` for zero matches and rejects ambiguous matches.
 - `client.taxes` for German sale plans and priced lines. Prefer `resolveSale()` / `quoteSale()`.
 - `client.raw.<resource>.<operationId>({ path, query, body })` for one generated OpenAPI call. Keep that envelope; do not flatten it.
 - `client.request()` only for an endpoint that is not generated.
@@ -171,6 +181,58 @@ try {
 The same `costCentre` reference works in list filters, create payloads and draft updates for invoices, credit notes and vouchers. To manage the records themselves, use `costCentres.create`, `update` or `delete(id, { confirm: true })`.
 
 The [sevdesk OpenAPI](https://api.sevdesk.de/openapi.yaml) describes cost centre references and filters. The collection and write routes follow the [CostCentre API documentation in a published PHP client](https://github.com/Pommespanzer/sevdesk-php-client/blob/master/docs/Api/CostCentreApi.md). Local tests verify request encoding and response handling with simulated responses. Verify route availability and field persistence in a disposable tenant before relying on production writes.
+
+## Countries
+
+sevdesk's country list contains a row with the code `unknown` and repeats some codes. `GB` stands for United Kingdom, Great Britain and England, `AE` for United Arab Emirates and Dubai. `lookup.country` rejects this list, so use `client.countries`. For OSS sales, pass the row from `getByCode` as `destinationCountry` to `taxes.resolveSale()` or `quoteSale()`, because their own lookup fails the same way.
+
+```ts
+import { refs } from "npmsevdesk";
+
+const { data: table } = await client.countries.getTable();
+const code = table.codeById[contactCountryId]; // "GB" for each of the three rows
+const id = table.idByCode["GB"]; // the ID of United Kingdom
+
+const country = await client.countries.getByCode("GB");
+const addressCountry = refs.country(Number(country.data.id));
+```
+
+- **Repeated codes.** The SDK takes the only row whose `nameEn` is the English name of the country in `Intl.DisplayNames`. It never picks one of several rows.
+- **Unclear codes.** If no single row fits, only this country is refused. Its code is in `table.ambiguousCodes` and missing from `idByCode`, and `getByCode` raises `SevdeskLookupAmbiguityError`. All other countries stay usable.
+- **Missing codes.** `getByCode` raises `SevdeskLookupNotFoundError`. `"EL"` is read as `"GR"`.
+- **Caching.** Each call reads the whole list, usually with one request. `table` is plain JSON, so you can cache it.
+- **Incomplete lists.** An incomplete or empty list raises an error instead of returning a partial table.
+
+`countries.list()` returns every row page by page. `code` is upper case there, or `null` for a row without an ISO code.
+
+## Your company and payment methods
+
+`client.company.get()` returns the company of the API token (`SevClient` in sevdesk), such as name, address, tax numbers, bank details and account `type`. `smallSettlement`, `showNet` and `printDeliveryDate` are booleans in `result.data`. They are missing if sevdesk sends no recognizable value. Treat the result as confidential.
+
+`client.paymentMethods.list()` returns the payment methods with `id` and `name`.
+
+The official OpenAPI describes neither route. Both were checked against live tenants.
+
+## Letters by post
+
+`sendByPost` orders a printed letter from sevdesk. **It costs money and cannot be undone.**
+
+```ts
+const sent = await client.invoices.sendByPost(invoiceId, { confirm: true }, { timeoutMs: 60_000 });
+console.log(sent.data.letterJobs[0]?.id);
+
+const jobs = await client.invoices.listLetterJobs(invoiceId, { signal });
+```
+
+Both methods also exist on `client.creditNotes` and `client.orders`.
+
+- **No repeats.** The SDK sends the request once. It ignores every retry setting, also for the raw operations.
+- **Unclear outcome.** After a timeout, a network error, a 5xx response or `SevdeskResponseValidationError`, the letter may already be ordered. Check `listLetterJobs` before you decide to send again.
+- **Letter jobs.** `sent.data.letterJobs` contains the jobs named in the response and can be empty after a successful order.
+- **Status.** `listLetterJobs` returns an empty list if there is no job. It raises an error if the response is unreadable, so an empty list never hides a problem.
+- **Fields.** `id` is a string or `null`. Fields such as `statusMsg`, `jobCreated`, `jobConfirmed` and `chargedPrice` are typed as `unknown`, because sevdesk does not document them.
+
+Sending was tested only with simulated responses, never against sevdesk. Live reads have returned only empty lists so far.
 
 ## Numbers vs type codes
 
@@ -311,6 +373,33 @@ In bookkeeping system 2.0, `bookingCategory` decides which tax rules sevdesk acc
 
 Set `deliveryDate` as well. sevdesk rejects a credit note without it with 422 and `Must set deliveryDate`.
 
+### Correcting an invoice
+
+Pass the invoice as a reference and repeat its delivery period.
+
+```ts
+import { CreditNoteBookingCategory, refs, toUnixTimestamp } from "npmsevdesk";
+
+const created = await client.creditNotes.create({
+  creditNote: {
+    creditNoteDate: "2026-12-14",
+    bookingCategory: CreditNoteBookingCategory.UNDERACHIEVEMENT,
+    refSrcInvoice: refs.invoice(invoiceId),
+    deliveryDate: "2026-11-07",
+    deliveryDateUntil: toUnixTimestamp(new Date("2026-12-06T12:00:00Z")),
+    contact: refs.contact(contactId),
+    contactPerson: refs.sevUser(userId),
+    currency: "EUR",
+    tax
+  },
+  positions
+});
+```
+
+- **Reference.** Use `refs.invoice(id)`. sevdesk rejects a plain number with 400 and `refSrcInvoice expected array with 'id' and 'objectName'`. The SDK still sends a number unchanged for compatibility.
+- **Delivery period.** If the invoice has `deliveryDateUntil`, the credit note needs it too. Otherwise sevdesk answers with 422 and code 462.
+- **Formats.** Both dates accept Unix seconds, `YYYY-MM-DD`, `DD.MM.YYYY` or an RFC 3339 timestamp. The SDK sends them unchanged. A date without a time is stored as midnight in Germany.
+
 ## Writes
 
 Creating, sending, booking, deleting, and similar calls change sevdesk. Draft changes check the requested ID and document status. `creditNotes.sendByPrinting(id, { confirm: true })` changes the send state and returns a PDF. Use `creditNotes.getPdf(id)` to download a copy without marking it as sent. Use a disposable tenant for experiments.
@@ -341,6 +430,7 @@ Copy-paste programs live in `examples/`. They compile against the public package
 - `18-documents-and-rules.ts` — document filters, receipt files and private transaction rules
 - `19-document-actions.ts` — partial payments, credit note printing, draft deletion and booking a voucher with its bank transaction
 - `20-voucher-position-assets.ts` — asset flags, all position pages and bookkeeping 1.0/2.0 account guidance
+- `21-company-countries-and-letters.ts` — own company, countries, payment methods, letters and a credit note for an invoice
 
 ## Requirements
 

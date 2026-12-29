@@ -62,6 +62,8 @@ operations, [SDK development](sdk-development.md) for operation selection or pub
   the application proves replay is safe and owns idempotency or reconciliation.
 - `unsafeOperations` can enable retries for direct one-operation calls, but every curated workflow
   write must force `retry: false`. sevdesk provides no SDK-managed idempotency key.
+- Operations with `neverRetry: true` in the catalog must not be repeated by any client, request or
+  raw setting. This applies to all `sendViaPost` operations, because each one orders a paid letter.
 - On a newly created draft, finalization must include delivery or booking; `enshrine: true` may
   follow only one of those actions. Factory save semantics are owned by
   [SDK development](sdk-development.md).
@@ -115,6 +117,9 @@ operations, [SDK development](sdk-development.md) for operation selection or pub
   `create` children to an existing contact, or replace/delete unmentioned children.
 - Contact child updates/removals must verify child ID, object type, and owning contact first.
   Removal requires `{ confirm: true }`; synchronize only application-owned child IDs.
+- `sendByPost` requires `{ confirm: true }` and must stay a single request. Real `sendViaPost` calls must
+  not be made in tests or checks, including test tenants. An unreadable success must raise an error, and
+  `listLetterJobs` must never turn an unreadable response into an empty list.
 - Credit-note printing requires `{ confirm: true }`. Treat the rendering GET as a write.
   Legacy DATEV export must send `enshrine: false` unless explicitly confirmed.
 - Application dunning logic should call `reminders.checkEligibility()` first and treat
@@ -190,6 +195,7 @@ operations, [SDK development](sdk-development.md) for operation selection or pub
 - `npm test -- test/workflows.test.ts test/invoice-finalization.test.ts`
 - `npm test -- test/contact-sync.test.ts test/reminders.test.ts`
 - `npm test -- test/layout-workflow.test.ts test/document-output.test.ts`
+- `npm test -- test/letter-jobs.test.ts`
 - `npm run typecheck`
 - `npm run typecheck:examples` when public usage changes
 - `npm run check` for cross-cutting or public-contract changes

@@ -97,7 +97,7 @@ loaded for any remote request or document write.
 - Curated validation must preserve direction/rule/rate compatibility, finite 0–100 percentages,
   fixed-zero rules, a common voucher net/gross basis, OSS voucher restrictions, and legacy
   custom `taxSet` requirements.
-- Manual OSS presets must resolve the destination with `client.lookup.country({ code })`; a sevdesk
+- Manual OSS presets must resolve the destination with `client.countries.getByCode(code)`; a sevdesk
   country ID must not be hard-coded.
 - In bookkeeping system 2.0, credit notes with `PROVISION`, `ROYALTY_ASSIGNED` or
   `ROYALTY_UNASSIGNED` must use a `CreditNoteExpenseTaxRule`. `UNDERACHIEVEMENT` must keep the

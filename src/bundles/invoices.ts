@@ -56,6 +56,14 @@ import type { InvoiceEmbed, InvoiceEmbedInput, InvoicePositionEmbedInput } from 
 import { invoiceListQuery } from "./filters.js";
 import type { DocumentLayoutInput, SetLayoutWorkflowResult } from "./layout.js";
 import {
+  assertPostConfirmed,
+  mapLetterJobListResult,
+  mapPostDispatchResult,
+  type LetterJobListResult,
+  type PostDispatchConfirmation,
+  type PostDispatchResult
+} from "./letter-jobs.js";
+import {
   mapDraftInvoiceResult,
   mapInvoiceRenderResult,
   mapInvoiceXmlResult,
@@ -720,6 +728,32 @@ export class InvoicesBundle {
         requestOptions
       )
     );
+  }
+  public async sendByPost(
+    invoiceId: SevdeskIdInput,
+    options: PostDispatchConfirmation,
+    requestOptions?: CuratedRequestOptions
+  ): Promise<PostDispatchResult> {
+    assertPostConfirmed(options, "invoices.sendByPost");
+    const result = await this.client.raw.invoice.sendInvoiceViaPost(
+      asRequest<"sendInvoiceViaPost">(
+        { path: { invoiceId: numericId(invoiceId, "invoice") }, body: {} },
+        workflowWriteOptions(requestOptions)
+      )
+    );
+    return mapPostDispatchResult(result);
+  }
+  public async listLetterJobs(
+    invoiceId: SevdeskIdInput,
+    requestOptions?: CuratedRequestOptions
+  ): Promise<LetterJobListResult> {
+    const result = await this.client.raw.invoice.getInvoiceLetterJobs(
+      asRequest<"getInvoiceLetterJobs">(
+        { path: { invoiceId: numericId(invoiceId, "invoice") } },
+        requestOptions
+      )
+    );
+    return mapLetterJobListResult(result);
   }
   public async markAsSent(
     invoiceId: SevdeskIdInput,

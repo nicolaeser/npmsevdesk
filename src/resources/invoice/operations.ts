@@ -38,6 +38,11 @@ export class InvoiceResource extends BaseResource {
   ): Promise<ResultFor<operations["getInvoiceById"]>> {
     return this.call("getInvoiceById", request);
   }
+  getInvoiceLetterJobs(
+    request: RequestFor<operations["getInvoiceLetterJobs"]>
+  ): Promise<ResultFor<operations["getInvoiceLetterJobs"]>> {
+    return this.call("getInvoiceLetterJobs", request);
+  }
   getInvoicePositionsById(
     request: RequestFor<operations["getInvoicePositionsById"]>
   ): Promise<ResultFor<operations["getInvoicePositionsById"]>> {
@@ -102,6 +107,11 @@ export class InvoiceResource extends BaseResource {
     request: RequestFor<operations["sendInvoiceViaEMail"]>
   ): Promise<ResultFor<operations["sendInvoiceViaEMail"]>> {
     return this.call("sendInvoiceViaEMail", request);
+  }
+  sendInvoiceViaPost(
+    request: RequestFor<operations["sendInvoiceViaPost"]>
+  ): Promise<ResultFor<operations["sendInvoiceViaPost"]>> {
+    return this.call("sendInvoiceViaPost", request);
   }
   updateInvoiceById(
     request: RequestFor<operations["updateInvoiceById"]>

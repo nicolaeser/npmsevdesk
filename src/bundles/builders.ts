@@ -57,6 +57,7 @@ import type { ForwardCompatibleBody } from "./internal.js";
 import type {
   ContactCreatePayload,
   CreditNoteFactoryPayload,
+  CreditNoteFactoryPayloadFor,
   InvoiceBookingPayload,
   InvoiceEmailDeliveryPayload,
   InvoiceFactoryPayload,
@@ -733,7 +734,7 @@ function buildVoucherPositionPayload(position: VoucherPositionInput) {
 
 export function buildCreditNotePayload<const TInput extends CreditNoteFactoryInput>(
   input: TInput
-): ForwardCompatibleBody<CreditNoteFactoryPayload> {
+): ForwardCompatibleBody<CreditNoteFactoryPayloadFor<TInput>> {
   validateFinitePayload(input, "credit-note factory input");
   validateRequiredAndOptionalDateFields(
     input.creditNote,
@@ -803,7 +804,7 @@ export function buildCreditNotePayload<const TInput extends CreditNoteFactoryInp
       ? { smallSettlement: resolvedSmallSettlement }
       : {})
   });
-  return forwardCompatibleBody<CreditNoteFactoryPayload>({
+  const payload: CreditNoteFactoryPayload<ReturnType<typeof sourceInvoicePayload>> = {
     creditNote: {
       ...creditNote,
       ...costCentreFields(costCentre),
@@ -818,7 +819,7 @@ export function buildCreditNotePayload<const TInput extends CreditNoteFactoryInp
       bookingCategory: normalizedBookingCategory,
       ...(refSrcInvoice === undefined
         ? {}
-        : { refSrcInvoice: numericId(refSrcInvoice, "source invoice") }),
+        : { refSrcInvoice: sourceInvoicePayload(refSrcInvoice) }),
       ...(refSrcVoucher === undefined
         ? {}
         : { refSrcVoucher: numericId(refSrcVoucher, "source voucher") }),
@@ -857,7 +858,16 @@ export function buildCreditNotePayload<const TInput extends CreditNoteFactoryInp
     discountDelete: null,
     takeDefaultAddress: input.takeDefaultAddress ?? true,
     forCashRegister: input.forCashRegister ?? false
-  });
+  };
+  return forwardCompatibleBody(payload as unknown as CreditNoteFactoryPayloadFor<TInput>);
+}
+
+function sourceInvoicePayload(source: SevdeskIdInput | SevdeskReference<"Invoice">) {
+  if (source === null || typeof source !== "object") return numericId(source, "source invoice");
+  if (source.objectName !== "Invoice") {
+    throw new SevdeskConfigurationError("Expected an Invoice reference.");
+  }
+  return wireReference(source);
 }
 
 type ResolvedBookingType<TInput> = TInput extends BookingTypeInput

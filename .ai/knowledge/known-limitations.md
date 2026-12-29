@@ -4,7 +4,7 @@ This document applies when planning package validation, dependency, or release w
 published repository context, using low-level VAT-ID evidence, voucher and credit note tax rules,
 reminder balances, sending documents, order totals, cost centre contracts, e-invoice reference
 types, voucher asset flags or accounting types, export and DATEV routes, or reading document
-render responses.
+render responses, country lookups, letters by post, or credit notes that reference an invoice.
 These are verified current gaps, not approved conventions; the cited sources must be checked again
 before acting. An entry must be removed when its underlying gap is closed.
 
@@ -57,7 +57,35 @@ method. `src/client/operations.ts` sets `method: "POST"` with `documentedMethod:
 comparison must use `documentedMethod ?? method`, and `test/exports-files.test.ts` pins every
 deviation. The YAML also omits the `view` parameter that `/Report/voucherlist` requires. Curated
 reports send it, and raw calls must pass it in `extraQuery`.
-`getExportConfig`, `voucherDownloadDocument` and `downloadDocument` are not in the YAML.
+`getExportConfig`, `voucherDownloadDocument` and `downloadDocument` are not in the YAML. Neither are
+`getStaticCountries`, `getPaymentMethods`, `getSevClient` and the `getLetterJobs` and `sendViaPost`
+operations of invoices, credit notes and orders.
+
+## Strict country lookup fails on live tenants
+
+`/StaticCountry` returned the same 254 rows in every checked tenant. One has the code `unknown`, `GB`
+has three rows (IDs 9, 74 and 77) and `AE` has two (44 and 67). `lookup.country` and
+`lookup.findCountry` therefore raise `SevdeskConfigurationError` for every code, and so do
+`taxes.resolveSale` and `quoteSale` when they look up an OSS destination themselves. Their behavior
+is unchanged for compatibility. Use `countries.getByCode` and pass its row as `destinationCountry`.
+Evidence: `src/lookup/lookup.ts`, `src/taxes/sale/determine.ts`, `src/taxes/taxes.ts` and
+`test/countries-company.test.ts`.
+
+## Letters by post are unverified
+
+No `sendViaPost` request has been sent to sevdesk, and live `getLetterJobs` reads returned only
+`{ "objects": [] }`. The array, single-object and `null` forms, the letter job field names and the
+effect on the document status are therefore unconfirmed. All job fields except `id` and `objectName`
+are typed as `unknown`. Evidence: `src/bundles/letter-jobs.ts` and `test/letter-jobs.test.ts`.
+
+## Credit note source is documented with the wrong type
+
+The vendor YAML types `refSrcInvoice` as an integer, but sevdesk rejects integers with 400 and accepts
+only `{ id, objectName }`. Without `deliveryDate` it answers 422 with code 460, and with 462 when the
+invoice has `deliveryDateUntil` but the credit note does not. Live drafts accepted Unix seconds,
+`YYYY-MM-DD`, `DD.MM.YYYY` and RFC 3339 for both dates. The raw request type still follows the YAML.
+The object form of `refSrcVoucher` has not been checked. Evidence: `src/bundles/builders.ts` and
+`test/credit-note-source.test.ts`.
 
 ## Voucher tax rules go beyond the OpenAPI
 

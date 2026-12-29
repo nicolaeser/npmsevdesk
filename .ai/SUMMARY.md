@@ -19,7 +19,8 @@ stated activation matches the task.
   gaps and must be loaded for package validation, dependency, or release work, low-level
   VAT-evidence decisions, voucher and credit note tax rules, reminder balances, sending documents,
   order totals, cost centres, e-invoice reference types, voucher asset flags, accounting types,
-  export and DATEV routes, or document rendering.
+  export and DATEV routes, document rendering, country lookups, letters by post, or credit notes that
+  reference an invoice.
 - [sdk-surface.md](knowledge/sdk-surface.md) — Maps the public client layers and naming and must
   be loaded when adopting the package or choosing between curated, lookup, tax, and raw calls.
 - [tenant-identifiers.md](knowledge/tenant-identifiers.md) — Separates official document-class

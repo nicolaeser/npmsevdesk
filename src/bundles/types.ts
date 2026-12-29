@@ -601,6 +601,8 @@ type CreditNoteCreateBase = Omit<
   | "sumDiscountsForeignCurrency"
 > & {
   readonly creditNoteDate: string;
+  readonly deliveryDate?: string | number | null;
+  readonly deliveryDateUntil?: string | number | null;
   readonly costCentre?: SevdeskReference<"CostCentre">;
   readonly contact: SevdeskReference<"Contact">;
   readonly contactPerson: SevdeskReference<"SevUser">;
@@ -640,7 +642,7 @@ type CreditNoteAccountingTypeSource = {
 
 type CreditNoteInvoiceUnderachievementSource = {
   readonly bookingCategory: CreditNoteUnderachievementInput;
-  readonly refSrcInvoice: SevdeskIdInput;
+  readonly refSrcInvoice: SevdeskIdInput | SevdeskReference<"Invoice">;
   readonly refSrcVoucher?: never;
 };
 

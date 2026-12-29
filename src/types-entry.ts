@@ -122,14 +122,18 @@ export type {
   SevdeskContactCustomField
 } from "./bundles/contact-children.js";
 export type * from "./bundles/contact-settings.js";
+export type * from "./bundles/company.js";
 export type * from "./bundles/cost-centres.js";
+export type * from "./bundles/countries.js";
 export type { CostCentreLookupCriteria, CostCentreLookupResult } from "./lookup/types.js";
 export type { CreditNoteDeleteResult } from "./bundles/credit-notes.js";
 export type { CreditNotePrintData, CreditNotePrintResult } from "./bundles/document-output.js";
 export type * from "./bundles/documents.js";
 export type { LegacyDatevCsvInput } from "./bundles/exports.js";
 export type { InvoicePartiallyPaidResult } from "./bundles/invoices.js";
+export type * from "./bundles/letter-jobs.js";
 export type * from "./bundles/order-positions.js";
+export type * from "./bundles/payment-methods.js";
 export type * from "./bundles/positions.js";
 export type * from "./bundles/private-transaction-rules.js";
 export type { AccountingTypeListOptions, AccountingTypeListResult } from "./bundles/vouchers.js";

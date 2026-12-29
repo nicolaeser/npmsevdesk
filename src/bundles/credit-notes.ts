@@ -41,6 +41,14 @@ import {
 } from "./positions.js";
 import type { DocumentLayoutInput, SetLayoutWorkflowResult } from "./layout.js";
 import {
+  assertPostConfirmed,
+  mapLetterJobListResult,
+  mapPostDispatchResult,
+  type LetterJobListResult,
+  type PostDispatchConfirmation,
+  type PostDispatchResult
+} from "./letter-jobs.js";
+import {
   mapCreditNotePrintResult,
   mapDraftCreditNoteResult,
   mapOpenCreditNoteResult,
@@ -545,6 +553,32 @@ export class CreditNotesBundle {
       )
     );
     return mapCreditNotePrintResult(result);
+  }
+  public async sendByPost(
+    creditNoteId: SevdeskIdInput,
+    options: PostDispatchConfirmation,
+    requestOptions?: CuratedRequestOptions
+  ): Promise<PostDispatchResult> {
+    assertPostConfirmed(options, "creditNotes.sendByPost");
+    const result = await this.client.raw.creditNote.sendCreditNoteViaPost(
+      asRequest<"sendCreditNoteViaPost">(
+        { path: { creditNoteId: numericId(creditNoteId, "credit note") }, body: {} },
+        workflowWriteOptions(requestOptions)
+      )
+    );
+    return mapPostDispatchResult(result);
+  }
+  public async listLetterJobs(
+    creditNoteId: SevdeskIdInput,
+    requestOptions?: CuratedRequestOptions
+  ): Promise<LetterJobListResult> {
+    const result = await this.client.raw.creditNote.getCreditNoteLetterJobs(
+      asRequest<"getCreditNoteLetterJobs">(
+        { path: { creditNoteId: numericId(creditNoteId, "credit note") } },
+        requestOptions
+      )
+    );
+    return mapLetterJobListResult(result);
   }
   public async markAsSent(
     creditNoteId: SevdeskIdInput,

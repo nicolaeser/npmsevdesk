@@ -169,7 +169,8 @@ export class AxiosTransport implements OperationExecutor {
     const queryString = serializeQuery(query, definition.query);
     const options = runtime.options;
     const expectsFile = options?.[FILE_RESPONSE] === true;
-    const retry = normalizePerRequestRetry(options?.retry);
+    const requestedRetry = normalizePerRequestRetry(options?.retry);
+    const retry = definition.neverRetry === true ? false : requestedRetry;
     const timeoutMs =
       options?.timeoutMs === undefined
         ? undefined
